@@ -7,6 +7,22 @@ El esquema de versiones sigue el patrón `1.MM.DD` (Versión 1, mes y día de la
 
 ---
 
+## [1.12.13] — 2026-12-13
+
+### ⭐ Quinteto ideal del año
+- **Corrección de nombres en el ranking:** algunos jugadores salían como un número (ID de base de datos) en vez de con su nombre. La causa era doble: el backend (`QuintetRankDTO`) solo devolvía `playerId` y votos, y el frontend resolvía el nombre buscando en la lista de convocados de la jornada actual, por lo que quien acumulaba votos de jornadas anteriores sin estar convocado esa semana caía en el fallback con el ID.
+  - `QuintetRankDTO` ahora incluye `name`, `nickname` y `position`, con factory `of(Player, votes)`.
+  - `QuintetVoteService` resuelve los jugadores del ranking en lote con `findAllById` (antes hacía un `findById` por jugador en el tally de temporada, N+1), tanto en el tally de jornada como en el de temporada.
+  - `QuintetPage.jsx` usa `nickname`/`name`/`position` del backend, con la lista local solo como respaldo, y compara IDs como string.
+  - Añadido test de regresión `QuintetRankDTOTest`.
+
+### 📧 Correos y notificaciones (Gmail SMTP)
+- **Diagnóstico del gestor de correos:** si `EMAIL_ENABLED` no es `true`, `EmailService.send()` retornaba en silencio y el envío parecía caído sin dejar rastro. Añadido `log.warn` en ese retorno para que quede constancia en logs. Revisar en el panel admin el estado de correos (`GET /api/admin/emails/status` y `POST /api/admin/emails/test`): si sale desactivado/no configurado, faltan variables en el `.env` del NAS (`EMAIL_ENABLED`, `GMAIL_USER`, `GMAIL_PASSWORD`); si el test devuelve error 535, la contraseña de aplicación de Gmail está revocada o caducada y hay que regenerarla.
+
+### 💻 Verificación
+- Frontend: `npm run build` y `npm run lint` correctos (4 warnings preexistentes).
+- Backend: `./mvnw test` con JDK 21 — 66 de 66 tests en verde (incluido `QuintetRankDTOTest`). Desplegar frontend y backend a la vez, porque el front nuevo espera los campos nuevos del ranking (degrada bien si el backend es el antiguo).
+
 ## [1.11.16] — 2026-11-16
 
 ### 🛡️ Protección de datos manuales

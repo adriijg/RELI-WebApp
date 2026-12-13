@@ -340,7 +340,11 @@ export default function QuintetPage() {
     } catch (e) { alert(e.message || 'No se pudo borrar'); }
   };
 
-  const playerById = (id) => players.find((player) => player.id === id);
+  const playerById = (id) => players.find((player) => String(player.id) === String(id));
+  // El backend ya manda name/nickname/position en cada fila del ranking;
+  // la lista local (convocados del partido) es solo respaldo.
+  const rowName = (row) => row.nickname || row.name || playerById(row.playerId)?.nickname || playerById(row.playerId)?.name || `Jugador ${row.playerId}`;
+  const rowPosition = (row) => POSITION_LABELS[row.position] || row.position || POSITION_LABELS[playerById(row.playerId)?.position] || playerById(row.playerId)?.position || '';
 
   if (loading) {
     return (
@@ -569,10 +573,9 @@ export default function QuintetPage() {
           </p>
           <ol className="mt-3 space-y-2">
             {(tally.quintet || []).map((row, index) => {
-              const player = playerById(row.playerId);
               return (
                 <li key={row.playerId} className="flex items-center justify-between rounded-xl bg-black/30 px-3 py-2">
-                  <span className="text-sm font-black uppercase">{index + 1}. {player?.nickname || player?.name || `Jugador ${row.playerId}`}</span>
+                  <span className="text-sm font-black uppercase">{index + 1}. {rowName(row)}</span>
                   <span className="text-[11px] font-black text-re-dorado">{row.votes} {row.votes === 1 ? 'voto' : 'votos'}</span>
                 </li>
               );
@@ -593,10 +596,9 @@ export default function QuintetPage() {
           </p>
           <ol className="mt-3 space-y-2">
             {(seasonTally.yearlyQuintet || []).map((row, index) => {
-              const player = playerById(row.playerId);
               return (
                 <li key={row.playerId} className="flex items-center justify-between rounded-xl bg-muted/20 px-3 py-2">
-                  <span className="text-sm font-black uppercase">{index + 1}. {player?.nickname || player?.name || `Jugador ${row.playerId}`} <span className="text-[10px] text-foreground/50">({POSITION_LABELS[player?.position] || player?.position || ''})</span></span>
+                  <span className="text-sm font-black uppercase">{index + 1}. {rowName(row)} <span className="text-[10px] text-foreground/50">({rowPosition(row)})</span></span>
                   <span className="text-[11px] font-black text-re-rojo">{row.votes} votos</span>
                 </li>
               );
@@ -606,10 +608,9 @@ export default function QuintetPage() {
             <summary className="cursor-pointer text-[11px] font-black uppercase tracking-widest text-re-dorado">Ver ranking completo</summary>
             <ol className="mt-2 space-y-1">
               {(seasonTally.ranking || []).map((row, index) => {
-                const player = playerById(row.playerId);
                 return (
                   <li key={row.playerId} className="flex items-center justify-between rounded-lg bg-black/5 px-3 py-1.5 text-xs">
-                    <span>{index + 1}. {player?.nickname || player?.name || row.playerId}</span>
+                    <span>{index + 1}. {rowName(row)}</span>
                     <span className="font-black">{row.votes}</span>
                   </li>
                 );
