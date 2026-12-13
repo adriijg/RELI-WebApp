@@ -21,7 +21,7 @@ El esquema de versiones sigue el patrón `1.MM.DD` (Versión 1, mes y día de la
 
 ### 💻 Verificación
 - Frontend: `npm run build` y `npm run lint` correctos (4 warnings preexistentes).
-- Backend: pendiente de ejecutar `./mvnw test` en entorno con Java antes de desplegar. Desplegar frontend y backend a la vez, porque el front nuevo espera los campos nuevos del ranking (degrada bien si el backend es el antiguo).
+- Backend: `./mvnw test` con JDK 21 — 66 de 66 tests en verde (incluido `QuintetRankDTOTest`). Desplegar frontend y backend a la vez, porque el front nuevo espera los campos nuevos del ranking (degrada bien si el backend es el antiguo).
 
 ## [1.11.16] — 2026-11-16
 
