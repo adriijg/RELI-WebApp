@@ -187,10 +187,7 @@ public class QuintetVoteService {
                 counts.merge(playerId, 1, Integer::sum);
             }
         }
-        List<QuintetRankDTO> ranking = new ArrayList<>();
-        counts.forEach((playerId, total) -> ranking.add(new QuintetRankDTO(playerId, total)));
-        ranking.sort(Comparator.comparingInt(QuintetRankDTO::getVotes).reversed()
-                .thenComparing(QuintetRankDTO::getPlayerId));
+        List<QuintetRankDTO> ranking = ranking(counts);
         List<QuintetRankDTO> quintet = ranking.stream().limit(5).toList();
         boolean pub = !isOpen(seasonId, jornada);
         // fallback: si nunca se abrió, mantener el comportamiento antiguo (publicado salvo lunes)
@@ -213,16 +210,10 @@ public class QuintetVoteService {
                 counts.merge(playerId, 1, Integer::sum);
             }
         }
-        List<QuintetRankDTO> ranking = new ArrayList<>();
-        counts.forEach((playerId, total) -> ranking.add(new QuintetRankDTO(playerId, total)));
-        ranking.sort(Comparator.comparingInt(QuintetRankDTO::getVotes).reversed()
-                .thenComparing(QuintetRankDTO::getPlayerId));
+        List<QuintetRankDTO> ranking = ranking(counts);
 
         // yearly quintet: 4 field players most voted + most voted goalkeeper
-        Map<Long, Player> playerMap = new LinkedHashMap<>();
-        for (Long pid : counts.keySet()) {
-            playerRepository.findById(pid).ifPresent(p -> playerMap.put(pid, p));
-        }
+        Map<Long, Player> playerMap = playersById(counts.keySet());
         List<QuintetRankDTO> field = ranking.stream()
                 .filter(r -> {
                     Player p = playerMap.get(r.getPlayerId());
@@ -247,6 +238,31 @@ public class QuintetVoteService {
 
         int totalVotes = counts.values().stream().mapToInt(Integer::intValue).sum();
         return new QuintetSeasonTallyDTO(votes.size(), totalVotes, ranking, yearlyQuintet);
+    }
+
+    /**
+     * Ranking con nombre/apodo/posición resueltos en el backend. Antes solo
+     * viajaba el playerId y el front resolvía el nombre contra los convocados
+     * del partido actual, así que quien no estaba convocado salía como número.
+     */
+    private List<QuintetRankDTO> ranking(Map<Long, Integer> counts) {
+        Map<Long, Player> playerMap = playersById(counts.keySet());
+        List<QuintetRankDTO> ranking = new ArrayList<>();
+        counts.forEach((playerId, total) -> {
+            Player player = playerMap.get(playerId);
+            ranking.add(player != null
+                    ? QuintetRankDTO.of(player, total)
+                    : new QuintetRankDTO(playerId, total));
+        });
+        ranking.sort(Comparator.comparingInt(QuintetRankDTO::getVotes).reversed()
+                .thenComparing(QuintetRankDTO::getPlayerId));
+        return ranking;
+    }
+
+    private Map<Long, Player> playersById(java.util.Collection<Long> ids) {
+        Map<Long, Player> playerMap = new LinkedHashMap<>();
+        playerRepository.findAllById(ids).forEach(p -> playerMap.put(p.getId(), p));
+        return playerMap;
     }
 
     private QuintetBallotDTO toBallot(QuintetVote vote) {

@@ -49,10 +49,11 @@ El proyecto sigue un esquema de versiones estructurado en formato **`1.MM.DD`**:
 * **`MM`**: Mes de la entrega (ej. `11` = Noviembre).
 * **`DD`**: Día de la release o iteración (ej. `16`).
 
-### 📌 Versión Actual: `v1.11.16` (16 de Noviembre de 2026)
+### 📌 Versión Actual: `v1.12.13` (13 de Diciembre de 2026)
 
 | Versión | Fecha | Estado | Hitos Clave |
 | :--- | :--- | :--- | :--- |
+| **`v1.12.13`** | 13/12/2026 | En rama `fix/quinteto-nombres-y-email-log` | Corrección de nombres en el ranking del quinteto ideal del año (el backend devuelve nombre/apodo/posición; antes salía el ID de jugadores no convocados esa jornada) y aviso en logs si el envío de correos está desactivado. |
 | **`v1.11.16`** | 16/11/2026 | **Producción** | Blindaje de partidos manuales (`manual=true`), corrección de scraping por tarjetas aisladas, actas federativas sin cruce de rivales, sincronización SMTP de Gmail y timeouts. |
 | **`v1.11.15`** | 15/11/2026 | Desplegado | Soporte multitorneo/copas, partidos de fase de grupos, formato horario español y refuerzo de seguridad en Nginx. |
 | **`v1.10.24`** | 24/10/2026 | Desplegado | Votaciones de quinteto de la jornada, panel de administración con preview de correos e integración con Supabase Storage. |
@@ -74,6 +75,7 @@ El proyecto sigue un esquema de versiones estructurado en formato **`1.MM.DD`**:
 - Votación interactiva para que los aficionados elijan su alineación ideal (1 Portero, 1 Cierre, 2 Alas y 1 Pívot).
 - Restricción de 1 voto por usuario autenticado por cada jornada disputada.
 - Computación de resultados en vivo y podio de MVPs de la temporada.
+- Ranking del quinteto ideal del año con nombre, apodo y posición resueltos desde el backend para todos los jugadores con votos, estén o no convocados en la jornada actual.
 
 ### 👥 Plantilla y Analítica Deportiva
 - Perfiles de jugadores con dorsales históricos, posición, biografía y foto oficial.
@@ -82,6 +84,7 @@ El proyecto sigue un esquema de versiones estructurado en formato **`1.MM.DD`**:
 ### 📧 Notificaciones Automatizadas (Gmail SMTP)
 - Aviso automático a todos los usuarios verificados tan pronto como la Federación fija la hora y el campo de juego.
 - Emails transaccionales con plantilla responsive HTML y escudo corporativo embebido (verificación de cuenta, cambio de contraseña, avisos de partidos).
+- Si el envío está desactivado (`EMAIL_ENABLED` distinto de `true` en el `.env`), queda registrado un aviso en logs; el estado y la prueba SMTP se comprueban desde el panel de administración.
 
 ### 🎛️ Panel de Administración Integral (Backoffice)
 - Gestión completa (CRUD) de Temporadas, Competiciones (Liga y Copas), Partidos, Plantilla, Noticias y Usuarios.

@@ -37,7 +37,12 @@ public class EmailService {
     }
 
     public void send(String recipient, String subject, String html, String replyTo) {
-        if (!enabled) return;
+        if (!enabled) {
+            // Antes esto retornaba en silencio y parecía que el gestor de
+            // correos "se había caído" sin dejar rastro en los logs.
+            log.warn("Email desactivado (EMAIL_ENABLED=false o sin definir): no se envía correo a {}", recipient);
+            return;
+        }
         if (from == null || from.isBlank()) {
             throw new IllegalStateException("Email activado pero falta app.email.from");
         }
