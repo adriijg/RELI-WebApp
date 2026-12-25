@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.net.http.HttpClient;
@@ -13,6 +14,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.server.ResponseStatusException;
@@ -88,6 +90,48 @@ class ImageStorageServiceTest {
         assertTrue(uploaded.path().endsWith(".png"));
         assertEquals("https://example.supabase.co/storage/v1/object/public/images/" + uploaded.path(),
                 uploaded.url());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void secretKeyGoesOnlyInApikeyHeader() throws Exception {
+        HttpClient httpClient = mock(HttpClient.class);
+        HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(200);
+        when(httpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class)))
+                .thenReturn(response);
+
+        ImageStorageService service = new ImageStorageService(
+                "https://example.supabase.co", "sb_secret_fake", "images", httpClient);
+        service.upload(new MockMultipartFile("file", "foto.png", "image/png", PNG));
+
+        ArgumentCaptor<HttpRequest> captor = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(httpClient).send(captor.capture(), any(HttpResponse.BodyHandler.class));
+        HttpRequest sent = captor.getValue();
+        assertEquals("sb_secret_fake", sent.headers().firstValue("apikey").orElse(""));
+        assertTrue(sent.headers().firstValue("Authorization").isEmpty(),
+                "sb_secret_ no es un JWT: no debe ir en Authorization Bearer");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void legacyServiceRoleJwtGoesInBothHeaders() throws Exception {
+        HttpClient httpClient = mock(HttpClient.class);
+        HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(200);
+        when(httpClient.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class)))
+                .thenReturn(response);
+
+        ImageStorageService service = new ImageStorageService(
+                "https://example.supabase.co", "eyJhbGciOiJIUzI1NiJ9.fake.fake", "images", httpClient);
+        service.upload(new MockMultipartFile("file", "foto.png", "image/png", PNG));
+
+        ArgumentCaptor<HttpRequest> captor = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(httpClient).send(captor.capture(), any(HttpResponse.BodyHandler.class));
+        HttpRequest sent = captor.getValue();
+        assertEquals("eyJhbGciOiJIUzI1NiJ9.fake.fake", sent.headers().firstValue("apikey").orElse(""));
+        assertEquals("Bearer eyJhbGciOiJIUzI1NiJ9.fake.fake",
+                sent.headers().firstValue("Authorization").orElse(""));
     }
 
     @Test
