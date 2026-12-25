@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { uploadImageToSupabase } from '../../services/supabase';
+import DateTimePicker from './DateTimePicker';
 
 export default function EntityFormModal({ open, title, fields, initialValue, submitLabel = 'Guardar', onSubmit, onClose, extra, onDelete, deleteLabel = 'Borrar todo' }) {
   const [values, setValues] = useState({});
@@ -172,6 +173,14 @@ export default function EntityFormModal({ open, title, fields, initialValue, sub
                       ))}
                     </datalist>
                   </div>
+                ) : field.type === 'datetime-local' || field.type === 'date' || field.type === 'time' ? (
+                  <DateTimePicker
+                    value={values[field.name] ?? ''}
+                    onChange={(v) => handleChange(field.name, v)}
+                    mode={field.type === 'datetime-local' ? 'datetime' : field.type}
+                    required={field.required}
+                    placeholder={field.placeholder || (field.type === 'time' ? 'Elige hora' : field.type === 'date' ? 'Elige fecha' : 'Elige fecha y hora')}
+                  />
                 ) : field.type === 'textarea' ? (
                   <textarea
                     value={values[field.name] ?? ''}

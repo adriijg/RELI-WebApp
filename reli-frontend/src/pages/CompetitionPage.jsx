@@ -7,6 +7,7 @@ import { useApp } from '../context/AppContext';
 import { STATUS_LABELS } from '../constants/matchStatus';
 import { MATCH_PHASE_LABELS, MATCH_PHASE_ORDER } from '../constants/matchPhases';
 import AdminMatchEditButton from '../components/admin/AdminMatchEditButton';
+import DateTimePicker from '../components/admin/DateTimePicker';
 import { computeStandings } from '../utils/standings';
 import { getMatchOutcome, scoreTextClass } from '../utils/matchResult';
 import { formatDate as formatDateValue, formatTime as formatTimeValue } from '../utils/format';
@@ -273,7 +274,7 @@ function NeutralEditor({ game, neutral, competitionId, jornada, onSaved, onClose
       <div className="grid grid-cols-2 gap-2">
         <label className="col-span-2 sm:col-span-1">
           <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-muted-foreground">Fecha y hora</span>
-          <input type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
+          <DateTimePicker value={date} onChange={setDate} mode="datetime" compact />
         </label>
         <label className="col-span-2 sm:col-span-1">
           <span className="mb-1 block text-[9px] font-black uppercase tracking-widest text-muted-foreground">Sede</span>
