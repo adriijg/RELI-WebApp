@@ -125,7 +125,7 @@ public class ImageStorageService {
     }
 
     public void delete(String path) {
-        if (path == null || !path.matches("[0-9a-fA-F-]{36}\\.(png|jpg|webp|gif)")) {
+        if (path == null || !path.matches("[0-9a-fA-F-]{36}\\.(png|jpg|jpeg|webp|gif)")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ruta de imagen no válida");
         }
         requireConfigured();
