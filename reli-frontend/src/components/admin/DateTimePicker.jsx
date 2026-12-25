@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 const MONTHS = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
@@ -61,6 +62,53 @@ export default function DateTimePicker({
   compact = false,
 }) {
   const [open, setOpen] = useState(false);
+  const anchorRef = useRef(null);
+  const popRef = useRef(null);
+  const [pos, setPos] = useState(null);
+
+  // El desplegable flota por encima del formulario (portal + fixed): no empuja
+  // los campos de debajo ni queda recortado por el scroll del modal.
+  const place = useCallback(() => {
+    const anchor = anchorRef.current;
+    const pop = popRef.current;
+    if (!anchor || !pop) return;
+    const rect = anchor.getBoundingClientRect();
+    const width = pop.offsetWidth;
+    const height = pop.offsetHeight;
+    const margin = 8;
+    const left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin));
+    const below = rect.bottom + margin;
+    const fitsBelow = below + height <= window.innerHeight - margin;
+    const top = fitsBelow
+      ? below
+      : Math.max(margin, rect.top - height - margin);
+    setPos({ top, left });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (open) place();
+  }, [open, place]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointerDown = (e) => {
+      if (anchorRef.current?.contains(e.target) || popRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open, place]);
   const parsed = useMemo(() => parseValue(value, mode), [value, mode]);
   const today = useMemo(() => {
     const now = new Date();
@@ -127,7 +175,7 @@ export default function DateTimePicker({
   const selectClass = 'appearance-none bg-card-bg border border-card-border rounded-lg px-2 py-2 text-sm font-black text-foreground text-center focus:outline-none focus:ring-2 focus:ring-re-rojo/40 cursor-pointer';
 
   return (
-    <div>
+    <div ref={anchorRef}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -147,8 +195,21 @@ export default function DateTimePicker({
         </svg>
       </button>
 
-      {open && (
-        <div className="mt-2 rounded-2xl border border-card-border bg-card-bg shadow-2xl p-3.5 space-y-3">
+      {open && createPortal(
+        <div
+          ref={popRef}
+          role="dialog"
+          aria-label="Selector de fecha y hora"
+          style={{
+            position: 'fixed',
+            top: pos ? pos.top : -9999,
+            left: pos ? pos.left : -9999,
+            width: 'min(340px, calc(100vw - 16px))',
+            maxHeight: 'calc(100dvh - 16px)',
+            overflowY: 'auto',
+          }}
+          className="z-[200] rounded-2xl border border-card-border bg-card-bg shadow-2xl shadow-black/60 p-3.5 space-y-3"
+        >
           {mode !== 'time' && (
             <>
               <div className="flex items-center justify-between">
@@ -266,7 +327,8 @@ export default function DateTimePicker({
               Aceptar
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
