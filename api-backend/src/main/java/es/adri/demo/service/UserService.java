@@ -22,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -134,10 +135,8 @@ public class UserService {
                 throw new ResponseStatusException(UNAUTHORIZED, "Token de Google inválido");
             }
             Map<String, Object> googleProfile = response.getBody();
-            log.info("Google profile aud={}, sub={}, email={}, email_verified={}, azp={}",
-                    googleProfile.get("aud"), googleProfile.get("sub"),
-                    googleProfile.get("email"), googleProfile.get("email_verified"),
-                    googleProfile.get("azp"));
+            // No loguear sub ni email: el sub no debe tratarse como secreto,
+            // pero tampoco hay motivo para dejarlo en logs.
             Object aud = googleProfile.get("aud");
             if (aud == null || !String.valueOf(aud).equals(googleClientId)) {
                 log.error("Token audience mismatch: aud={}, expected={}", aud, googleClientId);
@@ -155,11 +154,25 @@ public class UserService {
             User user = userRepository.findByGoogleId(googleId).orElse(null);
             boolean wasNewUser = false;
 
-            if (user == null) {
+            if (user != null) {
+                // Rotación de cuentas Google antiguas cuya contraseña era
+                // derivable del sub ("google_" + sub).
+                if (user.getPassword() != null
+                        && passwordEncoder.matches("google_" + googleId, user.getPassword())) {
+                    disablePasswordLogin(user);
+                    user = userRepository.save(user);
+                }
+            } else {
                 Optional<User> byEmail = userRepository.findByEmail(email);
                 if (byEmail.isPresent()) {
                     user = byEmail.get();
                     user.setGoogleId(googleId);
+                    if (Boolean.FALSE.equals(user.getEmailVerified())) {
+                        // Pre-hijacking: la cuenta local nunca demostró ser
+                        // dueña del email; su contraseña deja de valer.
+                        disablePasswordLogin(user);
+                    }
+                    user.setEmailVerified(true);
                     user = userRepository.save(user);
                 } else {
                     String username = name != null ? name.toLowerCase().replaceAll("[^a-z0-9]", "_") : email.split("@")[0];
@@ -173,7 +186,8 @@ public class UserService {
                     user = new User();
                     user.setUsername(username);
                     user.setEmail(email);
-                    user.setPassword(passwordEncoder.encode("google_" + googleId));
+                    user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+                    user.setPasswordLoginEnabled(false);
                     user.setGoogleId(googleId);
                     user.setRole(Role.ROLE_USER);
                     user.setEmailVerified(true);
@@ -192,11 +206,19 @@ public class UserService {
         }
     }
 
+    private void disablePasswordLogin(User user) {
+        user.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+        user.setPasswordLoginEnabled(false);
+    }
+
     public AuthResponseDTO loginUser(LoginRequestDTO loginRequestDTO) {
         User user = userRepository.findByUsername(loginRequestDTO.getIdentifier())
                 .or(() -> userRepository.findByEmail(loginRequestDTO.getIdentifier()))
                 .orElseThrow(() -> new ResponseStatusException(UNAUTHORIZED, "Credenciales invalidas"));
 
+        if (Boolean.FALSE.equals(user.getPasswordLoginEnabled())) {
+            throw new ResponseStatusException(UNAUTHORIZED, "Credenciales invalidas");
+        }
         if (!passwordEncoder.matches(loginRequestDTO.getPassword(), user.getPassword())) {
             throw new ResponseStatusException(UNAUTHORIZED, "Credenciales invalidas");
         }
@@ -220,6 +242,7 @@ public class UserService {
         user.setEmail(userUpdateDTO.getEmail());
         if (userUpdateDTO.getPassword() != null && !userUpdateDTO.getPassword().isBlank()) {
             user.setPassword(passwordEncoder.encode(userUpdateDTO.getPassword()));
+            user.setPasswordLoginEnabled(true);
         }
         if (userUpdateDTO.getCanVote() != null) {
             user.setCanVote(userUpdateDTO.getCanVote());

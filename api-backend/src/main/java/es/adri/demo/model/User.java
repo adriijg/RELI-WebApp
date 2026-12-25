@@ -43,6 +43,11 @@ public class User extends BaseEntity {
     // (null se sigue tratando como true para registros previos a la migración).
     private Boolean canVote = false;
 
+    // false en cuentas creadas/vinculadas solo con Google: el login con
+    // contraseña queda deshabilitado hasta un reset por email verificado.
+    // null (filas antiguas) se trata como true salvo rotación en googleLogin.
+    private Boolean passwordLoginEnabled = true;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;

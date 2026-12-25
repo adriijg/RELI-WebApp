@@ -193,7 +193,7 @@ GMAIL_USER=tu_correo@gmail.com
 GMAIL_PASSWORD=xxxx xxxx xxxx xxxx   # Contraseña de aplicación de 16 caracteres
 FFM_USER=tu_usuario_ffm
 FFM_PASS=tu_clave_ffm
-FFM_DEVICE_ID=4a5c8120-e71c-4b53-9a3b-21a4f0de74b9
+FFM_DEVICE_ID=<device-id-autorizado-en-novanet>
 FRONTEND_URL=http://localhost:5173
 ```
 
@@ -287,3 +287,22 @@ Este proyecto, su código fuente, arquitectura, diseño y elementos gráficos so
 <div align="center">
   <sub>Desarrollado con ❤️ y pasión por el fútbol sala para el <strong>Real Lisiados FS</strong>.</sub>
 </div>
+
+---
+
+## Seguridad — pendientes manuales (Supabase / NAS)
+
+La validación de imágenes del frontend (PNG/JPG/WEBP/GIF, máx. 5 MB, sin SVG)
+es solo defensa en profundidad. Antes de desplegar esta rama hay que revisar
+en el panel de Supabase, porque desde el repo no se puede comprobar:
+
+1. **RLS activado** en todas las tablas públicas; la anon key del bundle no
+   debe poder leer/escribir datos vía PostgREST.
+2. **Bucket de imágenes:** sin política de INSERT/UPDATE/DELETE para `anon`.
+   Si la subida admin funciona solo con la anon key, el bucket está abierto:
+   hay que restringirlo (p. ej. subida firmada desde backend o rol autenticado)
+   antes de darlo por seguro.
+3. **NAS `.env`:** definir `FFM_DEVICE_ID` con el device-id autorizado en
+   Novanet; ya no hay valor por defecto en el código y el scraping fallará
+   cerrado si falta. Valorar rotar/autorizar un device-id nuevo, porque el
+   anterior estuvo en el repo.

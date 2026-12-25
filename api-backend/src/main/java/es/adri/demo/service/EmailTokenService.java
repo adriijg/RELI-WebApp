@@ -65,6 +65,8 @@ public class EmailTokenService {
         EmailToken token = findValid(rawToken, EmailToken.Type.RESET_PASSWORD);
         User user = token.getUser();
         user.setPassword(passwordEncoder.encode(encodedPassword));
+        user.setPasswordLoginEnabled(true);
+        user.setEmailVerified(true);
         token.setUsedAt(LocalDateTime.now());
         tokenRepository.save(token);
     }
