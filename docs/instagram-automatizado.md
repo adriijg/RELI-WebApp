@@ -37,6 +37,10 @@ como flujo principal: automatización total desde la web.
   en un `<canvas>` a 1080×1920 con el escudo real. Sin IA y sin coste.
 - Panel admin → **Instagram** (`/admin/instagram`): vista previa de las seis
   historias con datos reales, descarga en PNG y registro de vistas previas.
+  Victoria y derrota/empate tienen selectores independientes por tipo de
+  resultado; si aún no existe un caso real de un tipo, la tarjeta enseña un
+  ejemplo marcado («EJEMPLO · NO PUBLICAR» en la propia imagen) que se puede
+  descargar pero nunca registrar ni publicar.
 - Backend: registro de publicaciones (`instagram_publications`, deduplicado
   por `dedupe_key`) e interruptor general
   (`instagram_automation_config`, **apagado por defecto**) en

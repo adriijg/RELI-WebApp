@@ -515,6 +515,27 @@ const DRAWERS = {
 };
 
 /**
+ * Sello de ejemplo: banda dorada inclinada bien visible en la propia imagen,
+ * para que una vista previa de plantilla nunca se confunda con una historia
+ * real, ni siquiera descargada.
+ */
+function drawExampleStamp(ctx) {
+  ctx.save();
+  ctx.translate(STORY_WIDTH / 2, 1690);
+  ctx.rotate((-2 * Math.PI) / 180);
+  ctx.fillStyle = GOLD;
+  ctx.strokeStyle = BLACK;
+  ctx.lineWidth = 8;
+  ctx.fillRect(-470, -58, 940, 116);
+  ctx.strokeRect(-470, -58, 940, 116);
+  ctx.fillStyle = BLACK;
+  setFont(ctx, 56);
+  const label = 'EJEMPLO · NO PUBLICAR';
+  ctx.fillText(label, -ctx.measureText(label).width / 2, 20);
+  ctx.restore();
+}
+
+/**
  * Pinta la historia en el canvas (1080x1920). `crest` es un HTMLImageElement
  * ya cargado o null. Devuelve false si el tipo no existe.
  */
@@ -528,6 +549,7 @@ export function drawStory(canvas, data, crest = null) {
   ctx.fillRect(0, 0, STORY_WIDTH, STORY_HEIGHT);
   ctx.textBaseline = 'alphabetic';
   drawer(ctx, data, crest);
+  if (data.isExample) drawExampleStamp(ctx);
   return true;
 }
 

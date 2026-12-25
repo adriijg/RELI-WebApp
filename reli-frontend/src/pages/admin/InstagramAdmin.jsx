@@ -23,9 +23,12 @@ import {
   buildHoyJugamos,
   buildPrepartido,
   buildQuinteto,
+  buildEjemplo,
   buildResultado,
   pickLastFinishedMatch,
+  pickLastResultMatch,
   pickNextMatch,
+  resultOutcome,
 } from '../../instagram/storyData';
 import { downloadStory, drawStory, loadStoryFonts } from '../../instagram/storyRenderer';
 
@@ -46,7 +49,9 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering }) 
           <h3 className="font-black uppercase tracking-tight text-sm">{meta?.label}</h3>
           <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{meta?.hint}</p>
         </div>
-        <Badge variant={story ? 'green' : 'slate'}>{story ? 'Lista' : 'Sin datos'}</Badge>
+        <Badge variant={story?.isExample ? 'yellow' : 'green'}>
+          {story?.isExample ? 'Ejemplo' : 'Lista'}
+        </Badge>
       </header>
 
       {story ? (
@@ -60,6 +65,12 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering }) 
           />
           <div className="p-4 space-y-3 mt-auto">
             <p className="text-xs font-medium text-muted-foreground break-words">{story.title}</p>
+            {story.isExample && (
+              <p className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                Vista previa de ejemplo: aún no hay un caso real de este tipo.
+                Solo sirve para ver la plantilla; no se registra ni se publica.
+              </p>
+            )}
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -70,7 +81,7 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering }) 
               </button>
               <button
                 type="button"
-                disabled={registering}
+                disabled={registering || story.isExample}
                 onClick={() => onRegister(story)}
                 className="px-4 py-2.5 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest hover:bg-muted/10 transition disabled:opacity-50"
               >
@@ -100,11 +111,13 @@ export default function InstagramAdmin() {
   const [error, setError] = useState('');
 
   const [nextMatchId, setNextMatchId] = useState('');
-  const [finishedMatchId, setFinishedMatchId] = useState('');
+  const [winMatchId, setWinMatchId] = useState('');
+  const [notWinMatchId, setNotWinMatchId] = useState('');
   const [competitionId, setCompetitionId] = useState('');
   const [quintetJornada, setQuintetJornada] = useState('');
 
-  const [scorersStats, setScorersStats] = useState([]);
+  const [winScorersStats, setWinScorersStats] = useState([]);
+  const [notWinScorersStats, setNotWinScorersStats] = useState([]);
   const [tally, setTally] = useState(null);
   const [standings, setStandings] = useState([]);
 
@@ -141,11 +154,12 @@ export default function InstagramAdmin() {
 
         const next = pickNextMatch(matchList);
         const last = pickLastFinishedMatch(matchList);
+        const lastWin = pickLastResultMatch(matchList, 'win');
+        const lastNotWin = pickLastResultMatch(matchList, 'notWin');
         if (next) setNextMatchId(String(next.id));
-        if (last) {
-          setFinishedMatchId(String(last.id));
-          if (last.jornada) setQuintetJornada(String(last.jornada));
-        }
+        if (lastWin) setWinMatchId(String(lastWin.id));
+        if (lastNotWin) setNotWinMatchId(String(lastNotWin.id));
+        if (last?.jornada) setQuintetJornada(String(last.jornada));
         const preferred = competitionList.find((competition) => competition.ffmCompeticion)
           || competitionList[0];
         if (preferred) setCompetitionId(String(preferred.id));
@@ -174,18 +188,35 @@ export default function InstagramAdmin() {
     [matches],
   );
   const finishedMatches = useMemo(
-    () => matches.filter((match) => match.status === 'FINISHED' && match.ourGoals != null),
+    () => matches.filter((match) => match.status === 'FINISHED' && resultOutcome(match) != null),
     [matches],
   );
+  const winMatches = useMemo(
+    () => finishedMatches.filter((match) => resultOutcome(match) === 'win'),
+    [finishedMatches],
+  );
+  const notWinMatches = useMemo(
+    () => finishedMatches.filter((match) => resultOutcome(match) !== 'win'),
+    [finishedMatches],
+  );
   const nextMatch = matches.find((match) => String(match.id) === nextMatchId) ?? null;
-  const finishedMatch = matches.find((match) => String(match.id) === finishedMatchId) ?? null;
+  const winMatch = matches.find((match) => String(match.id) === winMatchId) ?? null;
+  const notWinMatch = matches.find((match) => String(match.id) === notWinMatchId) ?? null;
+  const lastFinishedMatch = useMemo(() => pickLastFinishedMatch(matches), [matches]);
 
   useEffect(() => {
-    if (!finishedMatchId) { setScorersStats([]); return; }
-    getMatchDetail(finishedMatchId)
-      .then((detail) => setScorersStats(detail?.stats ?? []))
-      .catch(() => setScorersStats([]));
-  }, [finishedMatchId]);
+    if (!winMatchId) { setWinScorersStats([]); return; }
+    getMatchDetail(winMatchId)
+      .then((detail) => setWinScorersStats(detail?.stats ?? []))
+      .catch(() => setWinScorersStats([]));
+  }, [winMatchId]);
+
+  useEffect(() => {
+    if (!notWinMatchId) { setNotWinScorersStats([]); return; }
+    getMatchDetail(notWinMatchId)
+      .then((detail) => setNotWinScorersStats(detail?.stats ?? []))
+      .catch(() => setNotWinScorersStats([]));
+  }, [notWinMatchId]);
 
   useEffect(() => {
     if (!currentSeason?.id || !quintetJornada) { setTally(null); return; }
@@ -201,27 +232,30 @@ export default function InstagramAdmin() {
       .catch(() => setStandings([]));
   }, [competitionId]);
 
-  const stories = useMemo(() => {
-    const resultado = finishedMatch ? buildResultado(finishedMatch, scorersStats) : null;
-    return [
-      nextMatch ? buildPrepartido(nextMatch) : null,
-      nextMatch ? buildHoyJugamos(nextMatch) : null,
-      resultado?.type === 'VICTORIA' ? resultado : null,
-      resultado?.type === 'DERROTA_EMPATE' ? resultado : null,
-      buildQuinteto({
-        seasonId: currentSeason?.id,
-        jornada: quintetJornada ? Number(quintetJornada) : null,
-        tally,
-        players,
-      }),
-      buildClasificacion({
-        competitionId: competitionId ? Number(competitionId) : null,
-        jornada: finishedMatch?.jornada ?? null,
-        standings,
-        nextMatch,
-      }),
-    ];
-  }, [nextMatch, finishedMatch, scorersStats, currentSeason?.id, quintetJornada, tally, players, competitionId, standings]);
+  // Las seis tarjetas siempre con vista previa: real si hay datos de ese
+  // tipo y, si no, ejemplo marcado (nunca registrable ni publicable).
+  const stories = useMemo(() => [
+    (nextMatch ? buildPrepartido(nextMatch) : null) ?? buildEjemplo('PREPARTIDO', { match: nextMatch }),
+    (nextMatch ? buildHoyJugamos(nextMatch) : null) ?? buildEjemplo('HOY_JUGAMOS', { match: nextMatch }),
+    (winMatch ? buildResultado(winMatch, winScorersStats) : null)
+      ?? buildEjemplo('VICTORIA', { match: lastFinishedMatch }),
+    (notWinMatch ? buildResultado(notWinMatch, notWinScorersStats) : null)
+      ?? buildEjemplo('DERROTA_EMPATE', { match: lastFinishedMatch }),
+    buildQuinteto({
+      seasonId: currentSeason?.id,
+      jornada: quintetJornada ? Number(quintetJornada) : null,
+      tally,
+      players,
+    }) ?? buildEjemplo('QUINTETO'),
+    buildClasificacion({
+      competitionId: competitionId ? Number(competitionId) : null,
+      jornada: lastFinishedMatch?.jornada ?? null,
+      standings,
+      nextMatch,
+    }) ?? buildEjemplo('CLASIFICACION'),
+  ], [nextMatch, winMatch, notWinMatch, winScorersStats, notWinScorersStats,
+    lastFinishedMatch, currentSeason?.id, quintetJornada, tally, players,
+    competitionId, standings]);
 
   const handleToggle = async () => {
     if (!status) return;
@@ -234,6 +268,7 @@ export default function InstagramAdmin() {
   };
 
   const handleRegister = async (story) => {
+    if (story.isExample) return; // un ejemplo nunca se registra ni se publica
     setRegistering(true);
     setNotice('');
     try {
@@ -292,7 +327,7 @@ export default function InstagramAdmin() {
         </button>
       </section>
 
-      <section className="mb-8 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <section className="mb-8 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         <label className="block">
           <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Próximo partido</span>
           <select
@@ -309,14 +344,29 @@ export default function InstagramAdmin() {
           </select>
         </label>
         <label className="block">
-          <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Último resultado</span>
+          <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Victoria</span>
           <select
-            value={finishedMatchId}
-            onChange={(event) => setFinishedMatchId(event.target.value)}
+            value={winMatchId}
+            onChange={(event) => setWinMatchId(event.target.value)}
             className="mt-2 w-full rounded-xl border border-card-border px-3 py-2.5 font-bold text-sm"
           >
-            <option value="">Sin resultado</option>
-            {finishedMatches.map((match) => (
+            <option value="">Sin caso (ejemplo)</option>
+            {winMatches.map((match) => (
+              <option key={match.id} value={match.id}>
+                {match.jornada ? `J${match.jornada} · ` : ''}{match.ourGoals}-{match.rivalGoals} vs {match.rival}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Derrota / empate</span>
+          <select
+            value={notWinMatchId}
+            onChange={(event) => setNotWinMatchId(event.target.value)}
+            className="mt-2 w-full rounded-xl border border-card-border px-3 py-2.5 font-bold text-sm"
+          >
+            <option value="">Sin caso (ejemplo)</option>
+            {notWinMatches.map((match) => (
               <option key={match.id} value={match.id}>
                 {match.jornada ? `J${match.jornada} · ` : ''}{match.ourGoals}-{match.rivalGoals} vs {match.rival}
               </option>

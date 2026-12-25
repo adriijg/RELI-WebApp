@@ -5,8 +5,10 @@ import {
   buildHoyJugamos,
   buildPrepartido,
   buildQuinteto,
+  buildEjemplo,
   buildResultado,
   pickLastFinishedMatch,
+  pickLastResultMatch,
   pickNextMatch,
   scorersFromStats,
 } from './storyData.js';
@@ -128,5 +130,48 @@ describe('pickNextMatch / pickLastFinishedMatch', () => {
     ];
     assert.equal(pickNextMatch(matches, new Date('2027-01-10T00:00:00')).id, 2);
     assert.equal(pickLastFinishedMatch(matches).id, 3);
+  });
+});
+
+describe('pickLastResultMatch', () => {
+  const matches = [
+    { ...nextMatch, id: 1, status: 'FINISHED', date: '2027-01-04T17:10:00', ourGoals: 3, rivalGoals: 1 },
+    { ...nextMatch, id: 2, status: 'FINISHED', date: '2026-12-20T17:10:00', ourGoals: 0, rivalGoals: 2 },
+    { ...nextMatch, id: 3, status: 'FINISHED', date: '2026-12-27T17:10:00', ourGoals: 2, rivalGoals: 2 },
+  ];
+
+  it('victoria y derrota/empate se eligen por separado', () => {
+    assert.equal(pickLastResultMatch(matches, 'win').id, 1);
+    assert.equal(pickLastResultMatch(matches, 'notWin').id, 3);
+  });
+
+  it('sin ningún caso de ese tipo devuelve null (toca ejemplo)', () => {
+    assert.equal(pickLastResultMatch([matches[0]], 'notWin'), null);
+  });
+});
+
+describe('buildEjemplo', () => {
+  it('derrota/empate de ejemplo invirtiendo una victoria real, marcado y no publicable', () => {
+    const story = buildEjemplo('DERROTA_EMPATE', {
+      match: { ...nextMatch, status: 'FINISHED', ourGoals: 3, rivalGoals: 1 },
+    });
+    assert.equal(story.type, 'DERROTA_EMPATE');
+    assert.equal(story.outcome, 'loss');
+    assert.equal(story.ourGoals, 1);
+    assert.equal(story.rivalGoals, 3);
+    assert.equal(story.isExample, true);
+    assert.equal(story.publishable, false);
+    assert.equal(story.matchId, null);
+    assert.equal(story.dedupeKey, 'EJEMPLO:DERROTA_EMPATE');
+    assert.match(story.title, /^Ejemplo ·/);
+  });
+
+  it('las seis plantillas tienen ejemplo aunque no haya datos', () => {
+    for (const type of ['PREPARTIDO', 'HOY_JUGAMOS', 'VICTORIA', 'DERROTA_EMPATE', 'QUINTETO', 'CLASIFICACION']) {
+      const story = buildEjemplo(type);
+      assert.equal(story.type, type);
+      assert.equal(story.isExample, true);
+      assert.equal(story.publishable, false);
+    }
   });
 });
