@@ -206,3 +206,112 @@ export function pickLastFinishedMatch(matches = []) {
     .filter((match) => match.status === 'FINISHED' && match.ourGoals != null && match.rivalGoals != null)
     .sort((a, b) => (parseMatchDate(b.date) ?? 0) - (parseMatchDate(a.date) ?? 0))[0] ?? null;
 }
+
+/** Tipo de resultado de un partido jugado: 'win' | 'loss' | 'draw' | null. */
+export function resultOutcome(match) {
+  if (!match || match.ourGoals == null || match.rivalGoals == null) return null;
+  if (match.ourGoals > match.rivalGoals) return 'win';
+  if (match.ourGoals < match.rivalGoals) return 'loss';
+  return 'draw';
+}
+
+/**
+ * Último partido finalizado de un tipo concreto, para que victoria y
+ * derrota/empate tengan cada una su propio selector en el panel.
+ * kind: 'win' (solo victorias) o 'notWin' (derrotas y empates).
+ */
+export function pickLastResultMatch(matches = [], kind) {
+  return matches
+    .filter((match) => match.status === 'FINISHED' && resultOutcome(match) != null)
+    .filter((match) => (kind === 'win'
+      ? resultOutcome(match) === 'win'
+      : resultOutcome(match) !== 'win'))
+    .sort((a, b) => (parseMatchDate(b.date) ?? 0) - (parseMatchDate(a.date) ?? 0))[0] ?? null;
+}
+
+const EXAMPLE_MATCH = {
+  id: null,
+  rival: 'Rival de ejemplo',
+  home: true,
+  date: '2027-01-11T17:10:00',
+  location: 'Pabellón de ejemplo',
+  status: 'SCHEDULED',
+  jornada: 12,
+};
+
+/**
+ * Vista previa de ejemplo de una plantilla, para que las seis tarjetas se
+ * puedan ver y descargar siempre en modo prueba aunque aún no exista un
+ * caso real de ese tipo (p. ej. ninguna derrota/empate en la base de datos).
+ *
+ * El ejemplo va marcado (isExample, publishable=false, título y clave con
+ * EJEMPLO y sello «EJEMPLO» pintado en la propia imagen): es solo para ver
+ * la plantilla, nunca se registra ni se publica. La regla «si faltan datos,
+ * no publica» sigue intacta para las historias reales.
+ *
+ * Para pospartido se reutiliza el partido dado invirtiendo el marcador si
+ * hace falta, para que la plantilla enseñada sea la pedida.
+ */
+export function buildEjemplo(type, { match = null, stats = [] } = {}) {
+  let story = null;
+  if (type === 'PREPARTIDO' || type === 'HOY_JUGAMOS') {
+    const source = match?.rival && parseMatchDate(match.date) ? match : EXAMPLE_MATCH;
+    story = type === 'PREPARTIDO'
+      ? buildPrepartido(source)
+      : buildHoyJugamos(source, new Date(parseMatchDate(source.date).getTime() - 2 * 3_600_000));
+  } else if (type === 'VICTORIA' || type === 'DERROTA_EMPATE') {
+    const base = match?.rival ? match : { ...EXAMPLE_MATCH, status: 'FINISHED' };
+    const our = base.ourGoals ?? 3;
+    const rival = base.rivalGoals ?? 1;
+    const wantsWin = type === 'VICTORIA';
+    const alreadyFits = wantsWin ? our > rival : our <= rival;
+    const exampleMatch = alreadyFits
+      ? { ...base, ourGoals: our, rivalGoals: rival }
+      : { ...base, ourGoals: rival, rivalGoals: our === rival ? rival + 1 : our };
+    story = buildResultado(exampleMatch, alreadyFits ? stats : []);
+  } else if (type === 'QUINTETO') {
+    story = {
+      type: 'QUINTETO',
+      seasonId: null,
+      jornada: 12,
+      totalVotes: 40,
+      players: [
+        { name: 'Jugador ejemplo 1', position: 'Portero', votes: 12, jerseyNumber: 1, photoUrl: null, mvp: false },
+        { name: 'Jugador ejemplo 2', position: 'Cierre', votes: 18, jerseyNumber: 4, photoUrl: null, mvp: true },
+        { name: 'Jugador ejemplo 3', position: 'Ala', votes: 9, jerseyNumber: 7, photoUrl: null, mvp: false },
+        { name: 'Jugador ejemplo 4', position: 'Ala', votes: 8, jerseyNumber: 9, photoUrl: null, mvp: false },
+        { name: 'Jugador ejemplo 5', position: 'Pívot', votes: 7, jerseyNumber: 10, photoUrl: null, mvp: false },
+      ],
+    };
+  } else if (type === 'CLASIFICACION') {
+    story = {
+      type: 'CLASIFICACION',
+      competitionId: null,
+      jornada: 12,
+      rows: [
+        { position: 1, teamName: 'Equipo ejemplo A', points: 30, isUs: false },
+        { position: 2, teamName: 'Real Lisiados', points: 27, isUs: true },
+        { position: 3, teamName: 'Equipo ejemplo B', points: 25, isUs: false },
+        { position: 4, teamName: 'Equipo ejemplo C', points: 21, isUs: false },
+        { position: 5, teamName: 'Equipo ejemplo D', points: 18, isUs: false },
+        { position: 6, teamName: 'Equipo ejemplo E', points: 15, isUs: false },
+      ],
+      nextMatch: {
+        rival: EXAMPLE_MATCH.rival,
+        home: true,
+        jornada: 13,
+        dayMonth: formatDayMonth(parseMatchDate(EXAMPLE_MATCH.date)),
+        time: formatTime(parseMatchDate(EXAMPLE_MATCH.date)),
+      },
+    };
+  }
+  if (!story) return null;
+  return {
+    ...story,
+    matchId: null,
+    isExample: true,
+    publishable: false,
+    dedupeKey: `EJEMPLO:${type}`,
+    title: `Ejemplo · ${story.title ?? STORY_TYPES.find((item) => item.id === type)?.label ?? type}`,
+  };
+}
