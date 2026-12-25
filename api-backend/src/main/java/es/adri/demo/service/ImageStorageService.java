@@ -107,19 +107,17 @@ public class ImageStorageService {
         requireConfigured();
 
         String path = UUID.randomUUID() + "." + type.extension();
-        HttpRequest request = HttpRequest.newBuilder()
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(supabaseUrl + "/storage/v1/object/" + bucket + "/" + path))
                 .timeout(Duration.ofSeconds(30))
-                .header("Authorization", "Bearer " + serviceRoleKey)
-                .header("apikey", serviceRoleKey)
                 .header("Content-Type", type.contentType())
                 .header("Cache-Control", "max-age=3600")
                 .header("x-upsert", "false")
-                .POST(HttpRequest.BodyPublishers.ofByteArray(bytes))
-                .build();
+                .POST(HttpRequest.BodyPublishers.ofByteArray(bytes));
+        HttpRequest request = withAuthHeaders(builder).build();
         HttpResponse<String> response = send(request, "subir");
         if (response.statusCode() / 100 != 2) {
-            log.error("Supabase Storage rechazó la subida: HTTP {}", response.statusCode());
+            log.error("Supabase Storage rechazó la subida: HTTP {} {}", response.statusCode(), truncate(response.body()));
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                     "Error subiendo la imagen a Storage (HTTP " + response.statusCode() + ")");
         }
@@ -131,16 +129,14 @@ public class ImageStorageService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ruta de imagen no válida");
         }
         requireConfigured();
-        HttpRequest request = HttpRequest.newBuilder()
+        HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(supabaseUrl + "/storage/v1/object/" + bucket + "/" + path))
                 .timeout(Duration.ofSeconds(30))
-                .header("Authorization", "Bearer " + serviceRoleKey)
-                .header("apikey", serviceRoleKey)
-                .DELETE()
-                .build();
+                .DELETE();
+        HttpRequest request = withAuthHeaders(builder).build();
         HttpResponse<String> response = send(request, "borrar");
         if (response.statusCode() / 100 != 2) {
-            log.error("Supabase Storage rechazó el borrado: HTTP {}", response.statusCode());
+            log.error("Supabase Storage rechazó el borrado: HTTP {} {}", response.statusCode(), truncate(response.body()));
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                     "Error borrando la imagen de Storage (HTTP " + response.statusCode() + ")");
         }
@@ -148,6 +144,28 @@ public class ImageStorageService {
 
     String publicUrl(String path) {
         return supabaseUrl + "/storage/v1/object/public/" + bucket + "/" + path;
+    }
+
+    /**
+     * Las claves nuevas {@code sb_secret_...} no son JWT: Supabase exige
+     * enviarlas solo en el header {@code apikey}; en {@code Authorization:
+     * Bearer} Storage las rechaza con "Invalid Compact JWS". La legacy
+     * {@code service_role} sí es un JWT y va en ambos headers.
+     */
+    private HttpRequest.Builder withAuthHeaders(HttpRequest.Builder builder) {
+        builder.header("apikey", serviceRoleKey);
+        if (!serviceRoleKey.startsWith("sb_")) {
+            builder.header("Authorization", "Bearer " + serviceRoleKey);
+        }
+        return builder;
+    }
+
+    private static String truncate(String body) {
+        if (body == null) {
+            return "";
+        }
+        String clean = body.replaceAll("\\s+", " ").trim();
+        return clean.length() <= 500 ? clean : clean.substring(0, 500);
     }
 
     private void requireConfigured() {

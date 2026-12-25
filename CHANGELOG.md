@@ -9,6 +9,9 @@ El esquema de versiones sigue el patrón `1.MM.DD` (Versión 1, mes y día de la
 
 ## [1.12.25] — 2026-12-25
 
+### 🐛 Corregido
+- **Subida de imágenes con clave nueva de Supabase:** las claves `sb_secret_...` no son JWT y Storage las rechaza si van en `Authorization: Bearer` ("Invalid Compact JWS", que salía como error 502 en el panel). Ahora el backend las envía solo en el header `apikey`, como indica Supabase; la legacy `service_role` (JWT) sigue yendo en ambos headers. Los errores de Storage quedan registrados en el log con su código y mensaje.
+
 ### 🛡️ Seguridad (P0 auditoría)
 - **Cuentas Google:** la contraseña ya no se deriva del `sub` de Google. Las cuentas nuevas/vinculadas solo con Google nacen con contraseña aleatoria y `passwordLoginEnabled=false`; al vincular una cuenta local **no verificada** su contraseña se invalida (pre-hijacking) y las cuentas Google antiguas con contraseña derivada se rotan en el siguiente login con Google. El login con contraseña se rehabilita solo con reset por email o fijándola desde admin. Ya no se loguea el `sub`.
 - **Supabase Storage:** la subida de imágenes ya no va directa desde el navegador con la anon key. Ahora pasa por el backend (`POST /api/admin/images`, solo rol ADMIN), que valida tipo real por magic bytes (PNG/JPG/WEBP/GIF, máx. 5 MB, sin SVG) y sube con la `service_role` key del entorno del servidor. Bucket `images` cerrado a anónimos: sin políticas INSERT/DELETE para `anon`, límite 5 MB y MIME solo de imagen; la lectura sigue pública. RLS de tablas ya estaba activado (15/15, sin políticas para `anon`). Requiere `SUPABASE_SERVICE_ROLE_KEY` en el `.env` del NAS; sin ella la subida falla cerrada (503).
