@@ -290,19 +290,23 @@ Este proyecto, su código fuente, arquitectura, diseño y elementos gráficos so
 
 ---
 
-## Seguridad — pendientes manuales (Supabase / NAS)
+## Seguridad — Supabase / NAS
 
-La validación de imágenes del frontend (PNG/JPG/WEBP/GIF, máx. 5 MB, sin SVG)
-es solo defensa en profundidad. Antes de desplegar esta rama hay que revisar
-en el panel de Supabase, porque desde el repo no se puede comprobar:
-
-1. **RLS activado** en todas las tablas públicas; la anon key del bundle no
-   debe poder leer/escribir datos vía PostgREST.
-2. **Bucket de imágenes:** sin política de INSERT/UPDATE/DELETE para `anon`.
-   Si la subida admin funciona solo con la anon key, el bucket está abierto:
-   hay que restringirlo (p. ej. subida firmada desde backend o rol autenticado)
-   antes de darlo por seguro.
-3. **NAS `.env`:** definir `FFM_DEVICE_ID` con el device-id autorizado en
-   Novanet; ya no hay valor por defecto en el código y el scraping fallará
-   cerrado si falta. Valorar rotar/autorizar un device-id nuevo, porque el
-   anterior estuvo en el repo.
+- **RLS activado** en todas las tablas públicas (15/15, sin políticas):
+  la anon key del bundle no puede leer/escribir datos vía PostgREST.
+- **Bucket de imágenes `images` cerrado a anónimos:** sin políticas
+  INSERT/DELETE para `anon`, límite de 5 MB y MIME solo de imagen
+  (PNG/JPG/WEBP/GIF). La lectura sigue siendo pública (URLs
+  `/storage/v1/object/public/images/...`).
+- **Subida solo desde backend:** el panel admin sube con
+  `POST /api/admin/images` (JWT con rol ADMIN); el servidor valida el
+  tipo real por magic bytes y guarda en Storage con la `service_role`
+  key. Esa clave vive solo en el `.env` del NAS
+  (`SUPABASE_SERVICE_ROLE_KEY`, ver `api-backend/.env.example`): jamás
+  en el frontend ni en el repo. Sin ella la subida falla cerrada (503).
+- **NAS `.env`:** definir `FFM_DEVICE_ID` con el device-id autorizado en
+  Novanet; ya no hay valor por defecto en el código y el scraping fallará
+  cerrado si falta. Valorar rotar/autorizar un device-id nuevo, porque el
+  anterior estuvo en el repo.
+- **CI:** el job Python de `.github/workflows/ci.yml` está pendiente de
+  añadir a mano (la GitHub App no tiene permiso de workflows).

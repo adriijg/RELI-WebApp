@@ -36,6 +36,13 @@ vive en tu LAN, controla el Docker del propio NAS y no requiere SSH ni abrir pue
 | `VITE_SUPABASE_ANON_KEY` | anon key de Supabase |
 | `VITE_SUPABASE_BUCKET` | bucket de imagenes (p. ej. `images`) |
 
+> La subida de imágenes ya no usa la anon key: va por el backend
+> (`POST /api/admin/images`, solo ADMIN). En el `.env` del NAS
+> (`/volume1/docker/reli-app/.env`) debe existir
+> `SUPABASE_SERVICE_ROLE_KEY` con la `service_role` key del proyecto
+> (Supabase > Settings > API). Sin ella la subida falla cerrada (503).
+> Nunca pongas esa clave en el frontend, en GitHub ni en el repo.
+
 **Variables (opcionales, tienen valor por defecto):**
 
 | Nombre | Por defecto | Descripcion |
