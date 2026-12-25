@@ -1,0 +1,13 @@
+package es.adri.demo.repository;
+
+import es.adri.demo.model.InstagramPublication;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface InstagramPublicationRepository extends JpaRepository<InstagramPublication, Long> {
+
+    Optional<InstagramPublication> findByDedupeKey(String dedupeKey);
+
+    List<InstagramPublication> findTop50ByOrderByCreatedAtDesc();
+}

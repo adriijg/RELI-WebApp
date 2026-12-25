@@ -31,6 +31,7 @@ const StatsAdmin = lazy(() => import('./pages/admin/StatsAdmin'));
 const UsersAdmin = lazy(() => import('./pages/admin/UsersAdmin'));
 const SyncAdmin = lazy(() => import('./pages/admin/SyncAdmin'));
 const EmailsAdmin = lazy(() => import('./pages/admin/EmailsAdmin'));
+const InstagramAdmin = lazy(() => import('./pages/admin/InstagramAdmin'));
 
 function RouteFallback() {
   return (
@@ -108,6 +109,7 @@ export default function App() {
             <Route path="usuarios" element={<UsersAdmin />} />
             <Route path="sincronizacion" element={<SyncAdmin />} />
             <Route path="correos" element={<EmailsAdmin />} />
+            <Route path="instagram" element={<InstagramAdmin />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

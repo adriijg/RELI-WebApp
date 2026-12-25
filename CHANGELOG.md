@@ -9,6 +9,12 @@ El esquema de versiones sigue el patrón `1.MM.DD` (Versión 1, mes y día de la
 
 ## [Sin publicar]
 
+### 📸 Instagram automatizado (fase 1)
+- **Motor de historias en modo prueba:** nueva sección **Instagram** en el panel admin con las seis plantillas B «cartel brutalista» (prepartido, hoy jugamos, victoria, derrota/empate, quinteto ideal y clasificación) renderizadas a 1080×1920 en canvas con datos reales de la web (partidos, goleadores del detalle, tally del quinteto y clasificación). Descarga en PNG y registro de vistas previas. **No se publica nada todavía.**
+- **Registro e interruptor:** backend con `instagram_publications` (deduplicado por clave) e interruptor general en `instagram_automation_config`, **apagado por defecto**, en `/api/admin/instagram/*` solo ADMIN. Todo `/api/admin/**` queda ahora cerrado a rol ADMIN también en GET.
+- **Hoja de ruta:** fases 2 (disparadores junto al scraping FFM) y 3 (cuenta del club y publicación automática) documentadas en `docs/instagram-automatizado.md`. Prerrequisito de la fase 2: `FFM_DEVICE_ID` en el `.env` del NAS.
+- **Verificación:** tests de datos de historias (`npm test`, 12/12), lint/build frontend y test de integración backend del controlador de Instagram en CI.
+
 ### 🎨 Panel admin
 - **Selector de fecha flotante:** el calendario del `DateTimePicker` ahora se abre como capa flotante por encima del formulario, sin empujar los campos de debajo. Se cierra al tocar fuera, con Escape o con Aceptar, se abre hacia arriba si no cabe debajo y no se sale de pantalla en móvil.
 - **Selector de fecha y hora propio:** los campos de fecha/hora del panel (fecha de publicación de noticias, fecha de partidos y de partidos de grupo, hora y el editor inline de competición) ya no usan el selector nativo del navegador, que desentonaba con el diseño. Nuevo componente `DateTimePicker` acorde al tema oscuro/rojo del club: calendario en español con el día elegido en rojo y hoy marcado en dorado, navegación de mes, hora y minutos integrados y botones Hoy/Borrar/Aceptar. Mantiene exactamente los mismos formatos de valor (`YYYY-MM-DDTHH:mm`, `YYYY-MM-DD`, `HH:mm`), sin cambios de lógica ni de datos.
