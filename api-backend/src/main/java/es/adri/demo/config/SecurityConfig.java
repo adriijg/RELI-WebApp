@@ -49,6 +49,10 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/users").hasRole("ADMIN")
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/quintet/ballots").hasRole("ADMIN")
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/quintet/me").authenticated()
+                        // Todo el panel admin es solo ADMIN, también en GET
+                        // (antes los GET /api/admin/** caían en el permitAll de abajo
+                        // y solo los protegía el @PreAuthorize de cada controlador)
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/**").permitAll()
                         .anyRequest().authenticated()
                 )

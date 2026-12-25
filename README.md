@@ -159,6 +159,7 @@ RELI-WebApp/
 │   └── ffmadrid_acta_import.py# Importador de estadísticas a la base de datos
 ├── nas-deploy/                # Manifiestos de despliegue para Synology NAS DSM
 ├── .github/workflows/         # Pipelines de CI (Test/Lint) y CD (Build/Deploy a GHCR)
+├── docs/                      # Documentación (Instagram automatizado, hoja de ruta y fases)
 ├── CHANGELOG.md               # Registro histórico de versiones
 └── PROXIMAS_MEJORAS.md        # Backlog técnico priorizado
 ```

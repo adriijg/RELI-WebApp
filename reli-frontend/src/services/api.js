@@ -230,3 +230,10 @@ export const deleteStat = (id) => apiFetch(`/stats/${id}`, { method: 'DELETE' })
 export const getUsers = (params) => apiFetch('/users', { params });
 export const updateUser = (id, body) => apiFetch(`/users/${id}`, { method: 'PUT', body });
 export const deleteUser = (id) => apiFetch(`/users/${id}`, { method: 'DELETE' });
+
+/* ---------- Instagram automatizado (fase 1: registro e interruptor) ---------- */
+export const getInstagramStatus = () => apiFetch('/admin/instagram/status');
+export const setInstagramEnabled = (enabled) =>
+  apiFetch('/admin/instagram/enabled', { method: 'PUT', body: { enabled } });
+export const registerInstagramPreview = (body) =>
+  apiFetch('/admin/instagram/publications/preview', { method: 'POST', body });
