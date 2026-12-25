@@ -95,14 +95,13 @@ public class FfmActaService {
                 String ourCode = competition.getFfmOurCode() == null || competition.getFfmOurCode().isBlank()
                         ? "320143" : competition.getFfmOurCode().trim();
                 List<FfmSyncService.FfmMatch> parsed = FfmSyncService.parseJornada(html, jornada, ourCode);
-                List<String> codactas = extractCodactas(html);
-                if (!codactas.isEmpty() && codactas.size() != parsed.size()) {
-                    log.warn("Actas de J{}: {} partidos pero {} codactas (emparejado posicional parcial)",
-                            jornada, parsed.size(), codactas.size());
+                if (parsed.isEmpty()) {
+                    throw new IllegalStateException(
+                            "La federación no devolvió partidos de la jornada " + jornada
+                            + " (¿sesión caducada o HTML cambiado?)");
                 }
                 List<RoundActaDTO> out = new ArrayList<>();
-                for (int i = 0; i < parsed.size(); i++) {
-                    FfmSyncService.FfmMatch match = parsed.get(i);
+                for (FfmSyncService.FfmMatch match : parsed) {
                     out.add(new RoundActaDTO(
                             match.jornada(),
                             match.homeName(), match.awayName(),
@@ -110,7 +109,8 @@ public class FfmActaService {
                             match.date() == null ? null : match.date().toString(),
                             match.venue(), match.homeGoals(), match.awayGoals(),
                             match.wePlay(),
-                            i < codactas.size() ? codactas.get(i) : null));
+                            // CodActa del bloque de ESE partido, nunca posicional.
+                            match.codacta()));
                 }
                 return out;
             } catch (ResponseStatusException e) {
@@ -240,8 +240,10 @@ public class FfmActaService {
 
     private void login(HttpClient client) throws Exception {
         checkCredentials();
-        String deviceId = (ffmDeviceId != null && !ffmDeviceId.isBlank())
-                ? ffmDeviceId.trim() : "4a5c8120-e71c-4b53-9a3b-21a4f0de74b9";
+        if (ffmDeviceId == null || ffmDeviceId.isBlank()) {
+            throw new IllegalStateException("Falta FFM_DEVICE_ID en el servidor (device-id autorizado de Novanet)");
+        }
+        String deviceId = ffmDeviceId.trim();
         String body = "NUser=" + urlEncode(ffmUser)
                 + "&NPass=" + urlEncode(ffmPassword)
                 + "&deviceid=" + urlEncode(deviceId)

@@ -193,7 +193,7 @@ GMAIL_USER=tu_correo@gmail.com
 GMAIL_PASSWORD=xxxx xxxx xxxx xxxx   # Contraseña de aplicación de 16 caracteres
 FFM_USER=tu_usuario_ffm
 FFM_PASS=tu_clave_ffm
-FFM_DEVICE_ID=4a5c8120-e71c-4b53-9a3b-21a4f0de74b9
+FFM_DEVICE_ID=<device-id-autorizado-en-novanet>
 FRONTEND_URL=http://localhost:5173
 ```
 
@@ -287,3 +287,26 @@ Este proyecto, su código fuente, arquitectura, diseño y elementos gráficos so
 <div align="center">
   <sub>Desarrollado con ❤️ y pasión por el fútbol sala para el <strong>Real Lisiados FS</strong>.</sub>
 </div>
+
+---
+
+## Seguridad — Supabase / NAS
+
+- **RLS activado** en todas las tablas públicas (15/15, sin políticas):
+  la anon key del bundle no puede leer/escribir datos vía PostgREST.
+- **Bucket de imágenes `images` cerrado a anónimos:** sin políticas
+  INSERT/DELETE para `anon`, límite de 5 MB y MIME solo de imagen
+  (PNG/JPG/WEBP/GIF). La lectura sigue siendo pública (URLs
+  `/storage/v1/object/public/images/...`).
+- **Subida solo desde backend:** el panel admin sube con
+  `POST /api/admin/images` (JWT con rol ADMIN); el servidor valida el
+  tipo real por magic bytes y guarda en Storage con la `service_role`
+  key. Esa clave vive solo en el `.env` del NAS
+  (`SUPABASE_SERVICE_ROLE_KEY`, ver `api-backend/.env.example`): jamás
+  en el frontend ni en el repo. Sin ella la subida falla cerrada (503).
+- **NAS `.env`:** definir `FFM_DEVICE_ID` con el device-id autorizado en
+  Novanet; ya no hay valor por defecto en el código y el scraping fallará
+  cerrado si falta. Valorar rotar/autorizar un device-id nuevo, porque el
+  anterior estuvo en el repo.
+- **CI:** el job Python de `.github/workflows/ci.yml` está pendiente de
+  añadir a mano (la GitHub App no tiene permiso de workflows).

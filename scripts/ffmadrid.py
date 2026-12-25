@@ -86,7 +86,9 @@ def smart_title(name: str) -> str:
 
 
 def login(session: requests.Session, user: str, password: str, device_id: str | None = None) -> None:
-    dev = device_id or os.environ.get("FFM_DEVICE_ID", "").strip() or "4a5c8120-e71c-4b53-9a3b-21a4f0de74b9"
+    dev = device_id or os.environ.get("FFM_DEVICE_ID", "").strip()
+    if not dev:
+        raise RuntimeError("Falta FFM_DEVICE_ID en el entorno (device-id autorizado de Novanet)")
     try:
         session.get(f"{BASE}/", timeout=15)
     except Exception:

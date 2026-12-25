@@ -12,7 +12,7 @@ Base: `develop`
 
 **Tareas pendientes:**
 - [ ] Autorizar el dispositivo del club:
-  - **Opción A (Aprobación admin):** En la intranet de Novanet de la FFM, acceder con el usuario administrador del club a *Colaboradores / Dispositivos* y autorizar la solicitud de "PC-Adri" (`4a5c8120-e71c-4b53-9a3b-21a4f0de74b9`) marcando "Confiar en este dispositivo".
+  - **Opción A (Aprobación admin):** En la intranet de Novanet de la FFM, acceder con el usuario administrador del club a *Colaboradores / Dispositivos* y autorizar la solicitud de "PC-Adri" (el configurado en `FFM_DEVICE_ID`) marcando "Confiar en este dispositivo".
   - **Opción B (Reutilizar cookie existente):** Si ya se inicia sesión habitualmente en `parla.ffmadrid.es` desde otro navegador, copiar el valor de la cookie o localStorage `device_id` y pegarlo en `FFM_DEVICE_ID` de `api-backend/.env` y `nas-deploy/.env`.
 - [ ] Probar la sincronización completa (`FfmSyncService` y `scripts/ffmadrid.py`) una vez autorizado.
 

@@ -100,6 +100,7 @@ public class SecurityConfig {
                 .withUsername(user.getUsername())
                 .password(user.getPassword())
                 .authorities(new SimpleGrantedAuthority(user.getRole().name()))
+                .disabled(Boolean.FALSE.equals(user.getPasswordLoginEnabled()))
                 .build();
     }
 }

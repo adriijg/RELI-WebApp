@@ -7,6 +7,24 @@ El esquema de versiones sigue el patrón `1.MM.DD` (Versión 1, mes y día de la
 
 ---
 
+## [1.12.25] — 2026-12-25
+
+### 🛡️ Seguridad (P0 auditoría)
+- **Cuentas Google:** la contraseña ya no se deriva del `sub` de Google. Las cuentas nuevas/vinculadas solo con Google nacen con contraseña aleatoria y `passwordLoginEnabled=false`; al vincular una cuenta local **no verificada** su contraseña se invalida (pre-hijacking) y las cuentas Google antiguas con contraseña derivada se rotan en el siguiente login con Google. El login con contraseña se rehabilita solo con reset por email o fijándola desde admin. Ya no se loguea el `sub`.
+- **Supabase Storage:** la subida de imágenes ya no va directa desde el navegador con la anon key. Ahora pasa por el backend (`POST /api/admin/images`, solo rol ADMIN), que valida tipo real por magic bytes (PNG/JPG/WEBP/GIF, máx. 5 MB, sin SVG) y sube con la `service_role` key del entorno del servidor. Bucket `images` cerrado a anónimos: sin políticas INSERT/DELETE para `anon`, límite 5 MB y MIME solo de imagen; la lectura sigue pública. RLS de tablas ya estaba activado (15/15, sin políticas para `anon`). Requiere `SUPABASE_SERVICE_ROLE_KEY` en el `.env` del NAS; sin ella la subida falla cerrada (503).
+- **FFM_DEVICE_ID:** retirado el device-id hardcodeado de código y docs; ahora es obligatorio en el entorno (`.env` del NAS) y se pasa al script Python hijo.
+
+### ⚽ Scraping fail-closed (P0 auditoría)
+- Corregido `NameError` por `unicodedata` sin importar en `scripts/ffmadrid_acta.py`, que rompía toda acta con plantilla/goles. Añadidos tests Python (`scripts/tests/`). El job Python en CI queda pendiente de añadir a mano en `.github/workflows/ci.yml` (la GitHub App no tiene permiso de workflows).
+- El importador de actas ya no adivina: sin LISIADOS inequívoco, con plantilla insuficiente, jornada distinta o rival que no casa, **no importa nada**. `find_match` ya no devuelve el primer partido de la jornada.
+- Listado de actas por jornada: el CodActa sale del bloque de cada partido, no por posición. Sync FFM: 0 partidos/0 nuestros es error, no éxito.
+- Importación de acta: lock global (409 si ya hay una), timeout de 120 s con cancelación del proceso y sin transacción BD abierta mientras corre el script.
+
+### 💻 Verificación
+- Python: `python -m unittest discover -s scripts/tests` — 5/5.
+- Frontend: `npm run build` correcto.
+- Backend: tests nuevos `UserServiceGoogleAuthTest`, `ImageStorageServiceTest` y `AdminImageControllerIntegrationTest` (admin puede subir, usuario/anónimo no, tipo y tamaño rechazados); la suite completa corre en CI (sin salida a Maven Central desde el entorno de desarrollo).
+
 ## [1.12.13] — 2026-12-13
 
 ### ⭐ Quinteto ideal del año

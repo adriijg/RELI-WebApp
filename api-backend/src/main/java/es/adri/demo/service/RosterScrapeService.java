@@ -10,10 +10,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -32,12 +33,17 @@ public class RosterScrapeService {
             "../scripts/ffmadrid_acta_import.py",
     };
 
+    private static final ReentrantLock SCRAPE_LOCK = new ReentrantLock();
+    private static final long PROCESS_TIMEOUT_SECONDS = 120;
+
     private final MatchRepository matchRepository;
 
     @Value("${app.ffm.user:}")
     private String ffmUser;
     @Value("${app.ffm.password:}")
     private String ffmPassword;
+    @Value("${app.ffm.device-id:}")
+    private String ffmDeviceId;
     @Value("${app.bootstrap-admin.username:admin}")
     private String adminUsername;
     @Value("${app.bootstrap-admin.password:}")
@@ -49,8 +55,19 @@ public class RosterScrapeService {
         this.matchRepository = matchRepository;
     }
 
-    @Transactional(readOnly = true)
     public es.adri.demo.dto.StatsScrapeResultDTO importMatchActa(Long matchId) {
+        if (!SCRAPE_LOCK.tryLock()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ya hay una importación de acta en curso; espera a que termine");
+        }
+        try {
+            return importMatchActaLocked(matchId);
+        } finally {
+            SCRAPE_LOCK.unlock();
+        }
+    }
+
+    private es.adri.demo.dto.StatsScrapeResultDTO importMatchActaLocked(Long matchId) {
         Match match = matchRepository.findWithCompetitionById(matchId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Partido no encontrado"));
         Competition comp = match.getCompetition();
@@ -77,12 +94,26 @@ public class RosterScrapeService {
             Map<String, String> env = pb.environment();
             env.put("FFM_USER", ffmUser);
             env.put("FFM_PASS", ffmPassword);
+            env.put("FFM_DEVICE_ID", ffmDeviceId == null ? "" : ffmDeviceId.trim());
             env.put("ADMIN_USERNAME", adminUsername);
             env.put("ADMIN_PASSWORD", adminPassword);
             pb.redirectErrorStream(true);
             Process proc = pb.start();
-            String out = new String(proc.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            int exit = proc.waitFor();
+            // Leer en hilo aparte para poder aplicar timeout sin bloquear en readAllBytes.
+            java.util.concurrent.CompletableFuture<String> output = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+                try {
+                    return new String(proc.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+                } catch (Exception e) {
+                    return "";
+                }
+            });
+            if (!proc.waitFor(PROCESS_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                proc.destroyForcibly();
+                throw new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT,
+                        "La importación del acta superó " + PROCESS_TIMEOUT_SECONDS + " s y se canceló");
+            }
+            String out = output.get(5, TimeUnit.SECONDS);
+            int exit = proc.exitValue();
             if (exit != 0) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
                         "No se pudo importar el acta: " + lastLines(out));
@@ -124,6 +155,9 @@ public class RosterScrapeService {
     private void checkCredentials() {
         if (ffmUser == null || ffmUser.isBlank() || ffmPassword == null || ffmPassword.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Faltan credenciales FFM (FFM_USER / FFM_PASS)");
+        }
+        if (ffmDeviceId == null || ffmDeviceId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Falta FFM_DEVICE_ID en el servidor");
         }
         if (adminUsername == null || adminUsername.isBlank() || adminPassword == null || adminPassword.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Faltan credenciales del admin (ADMIN_USERNAME / ADMIN_PASSWORD)");

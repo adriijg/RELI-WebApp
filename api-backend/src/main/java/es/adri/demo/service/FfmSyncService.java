@@ -245,8 +245,8 @@ public class FfmSyncService {
         List<FfmMatch> parsed = fetchJornadaMatches(config, match.getJornada());
         FfmMatch ours = parsed.stream().filter(FfmMatch::wePlay).findFirst().orElse(null);
         if (ours == null) {
-            return new FfmJornadaResultDTO(competition.getId(), competition.getName(), match.getJornada(),
-                    0, false, 0, "La federacion no publica resultado de esta jornada todavia");
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "La federación no publica nuestro partido en la jornada " + match.getJornada());
         }
         MatchRequestDTO req = toRequest(competition, ours, match);
         matchService.updateMatch(match.getId(), req);
@@ -431,8 +431,10 @@ public class FfmSyncService {
                     HttpResponse.BodyHandlers.discarding());
         } catch (Exception ignored) {
         }
-        String deviceId = (ffmDeviceId != null && !ffmDeviceId.isBlank())
-                ? ffmDeviceId.trim() : "4a5c8120-e71c-4b53-9a3b-21a4f0de74b9";
+        if (ffmDeviceId == null || ffmDeviceId.isBlank()) {
+            throw new IllegalStateException("Falta FFM_DEVICE_ID en el servidor (device-id autorizado de Novanet)");
+        }
+        String deviceId = ffmDeviceId.trim();
         String loginBody = "NUser=" + urlEncode(ffmUser)
                 + "&NPass=" + urlEncode(ffmPassword)
                 + "&deviceid=" + urlEncode(deviceId)
@@ -490,6 +492,11 @@ public class FfmSyncService {
                     ours.add(match);
                 }
             }
+            if (ours.isEmpty()) {
+                throw new IllegalStateException(
+                        "La federación no devolvió ningún partido nuestro "
+                        + "(¿sesión caducada, HTML cambiado o código de equipo incorrecto?)");
+            }
             ours.sort(Comparator.comparingInt(FfmMatch::jornada));
             return ours;
         } catch (ResponseStatusException e) {
@@ -506,7 +513,13 @@ public class FfmSyncService {
     private List<FfmMatch> fetchJornadaMatches(FfmConfig config, int jornada) {
         try {
             HttpClient client = openSession();
-            return parseJornada(fetchJornada(client, config, jornada), jornada, config.ourCode());
+            List<FfmMatch> parsed = parseJornada(fetchJornada(client, config, jornada), jornada, config.ourCode());
+            if (parsed.isEmpty()) {
+                throw new IllegalStateException(
+                        "La federación no devolvió partidos de la jornada " + jornada
+                        + " (¿sesión caducada o HTML cambiado?)");
+            }
+            return parsed;
         } catch (ResponseStatusException e) {
             throw e;
         } catch (Exception e) {

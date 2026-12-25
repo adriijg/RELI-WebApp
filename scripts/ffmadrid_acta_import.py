@@ -172,15 +172,55 @@ def find_match(api: str, token: str, competition_id: int, acta: dict, side_data:
         if (m.get("jornada") or 0) != (acta.get("jornada") or 0):
             continue
         rival_bd = norm(m.get("rival", ""))
-        if rival_bd == (other_name or ""):
+        if rival_bd and rival_bd == (other_name or ""):
             return m
-    # Si no coincide el rival, devolver el primer partido de esa jornada
-    for m in content:
-        if m.get("competitionId") != competition_id:
-            continue
-        if (m.get("jornada") or 0) == (acta.get("jornada") or 0):
-            return m
+    # Fail-closed: nunca adivinar el partido si el rival no casa exactamente.
     return None
+
+
+def select_our_side(acta: dict) -> tuple[str, dict, str]:
+    """Devuelve (nombre_lado, datos, flag) solo si un lado es LISIADOS."""
+    local = acta.get("local") or {}
+    away = acta.get("visitante") or {}
+    local_is_ours = "LISIADOS" in norm(local.get("nombre"))
+    away_is_ours = "LISIADOS" in norm(away.get("nombre"))
+    if local_is_ours == away_is_ours:
+        raise ValueError(
+            "El acta no identifica de forma inequívoca a LISIADOS "
+            f"(local={local.get('nombre')!r}, visitante={away.get('nombre')!r}); no se importa")
+    if local_is_ours:
+        return "local", local, "local"
+    return "visitante", away, "visitante"
+
+
+def validate_acta(acta: dict, our_side: dict, match: dict | None = None) -> None:
+    """Umbrales mínimos y contraste acta/partido antes de escribir nada."""
+    local = acta.get("local") or {}
+    away = acta.get("visitante") or {}
+    if not local.get("nombre") or not away.get("nombre"):
+        raise ValueError("Acta sin nombres de ambos equipos; no se importa")
+    titulares = our_side.get("titulares") or []
+    suplentes = our_side.get("suplentes") or []
+    if len(titulares) < 5 or len(titulares) + len(suplentes) < 5:
+        raise ValueError(
+            f"Acta con plantilla insuficiente ({len(titulares)} titulares, "
+            f"{len(suplentes)} suplentes); posible sesión caducada o HTML cambiado")
+    if match:
+        if match.get("jornada") is not None and acta.get("jornada") is not None \
+                and int(match["jornada"]) != int(acta["jornada"]):
+            raise ValueError(
+                f"Jornada del acta ({acta['jornada']}) distinta a la del partido "
+                f"({match['jornada']}); no se importa")
+        rival = norm(match.get("rival"))
+        other = away if our_side is local else local
+        other_name = norm(other.get("nombre"))
+        if rival and other_name and rival not in other_name and other_name not in rival:
+            rival_tokens = {t for t in rival.split() if len(t) > 2}
+            other_tokens = {t for t in other_name.split() if len(t) > 2}
+            if not (rival_tokens & other_tokens):
+                raise ValueError(
+                    f"Rival del acta ({other.get('nombre')!r}) no coincide con el "
+                    f"del partido ({match.get('rival')!r}); no se importa")
 
 
 def main() -> int:
@@ -253,34 +293,12 @@ def main() -> int:
             print(f"CodActa descubierto: {codacta}")
         acta = acta_mod.parse_acta(acta_mod.fetch_acta(session, codacta), codacta)
 
-    if match is None and args.competition_id:
-        our_name = "REAL LISIADOS"
-        match = find_match(args.api, token, args.competition_id, acta, {"nombre": our_name})
-
-    # Determinar UNICAMENTE nuestro equipo (REAL LISIADOS); el rival se ignora siempre
-    local_side = acta.get("local")
-    away_side = acta.get("visitante")
-    local_name = norm(local_side.get("nombre", "") if local_side else "")
-    away_name = norm(away_side.get("nombre", "") if away_side else "")
-
-    is_home = match.get("home") if match else None
-    if "LISIADOS" in local_name or (is_home is True and "LISIADOS" not in away_name):
-        our_side_name, our_side_data, our_flag = "local", local_side, "local"
-    elif "LISIADOS" in away_name or (is_home is False and "LISIADOS" not in local_name):
-        our_side_name, our_side_data, our_flag = "visitante", away_side, "visitante"
-    elif is_home is not None:
-        our_side_name = "local" if is_home else "visitante"
-        our_side_data = local_side if is_home else away_side
-        our_flag = our_side_name
-    else:
-        our_side_name = "local" if "LISIADOS" in local_name else "visitante"
-        our_side_data = local_side if "LISIADOS" in local_name else away_side
-        our_flag = our_side_name
-
-    if our_side_data is None:
-        print(f"El acta {acta.get('codacta')} no contiene los datos del equipo.", file=sys.stderr)
+    # Determinar UNICAMENTE nuestro equipo (REAL LISIADOS); fail-closed.
+    try:
+        our_side_name, our_side_data, our_flag = select_our_side(acta)
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
         return 2
-
     sides = [(our_side_name, our_side_data, our_flag)]
     acta["our_side_name"] = our_side_data.get("nombre")
 
@@ -292,6 +310,11 @@ def main() -> int:
         if match is None:
             print("No hay partido en la BD para esa jornada/rival.", file=sys.stderr)
             return 2
+    try:
+        validate_acta(acta, our_side_data, match)
+    except ValueError as e:
+        print(str(e), file=sys.stderr)
+        return 2
     match_id = match["id"]
     print(f"Partido BD #{match_id}: vs {match.get('rival')} J{match.get('jornada')} "
           f"{match.get('date')} [{match.get('status')}] {match.get('ourGoals')}-{match.get('rivalGoals')}")
