@@ -7,6 +7,11 @@ El esquema de versiones sigue el patrón `1.MM.DD` (Versión 1, mes y día de la
 
 ---
 
+## [Sin publicar]
+
+### 🎨 Panel admin
+- **Selector de fecha y hora propio:** los campos de fecha/hora del panel (fecha de publicación de noticias, fecha de partidos y de partidos de grupo, hora y el editor inline de competición) ya no usan el selector nativo del navegador, que desentonaba con el diseño. Nuevo componente `DateTimePicker` acorde al tema oscuro/rojo del club: calendario en español con el día elegido en rojo y hoy marcado en dorado, navegación de mes, hora y minutos integrados y botones Hoy/Borrar/Aceptar. Mantiene exactamente los mismos formatos de valor (`YYYY-MM-DDTHH:mm`, `YYYY-MM-DD`, `HH:mm`), sin cambios de lógica ni de datos.
+
 ## [1.12.25] — 2026-12-25
 
 ### 🐛 Corregido
