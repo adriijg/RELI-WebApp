@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,7 @@ public class ImageStorageService {
     private final String bucket;
     private final HttpClient httpClient;
 
+    @Autowired
     public ImageStorageService(
             @Value("${app.supabase.url:}") String supabaseUrl,
             @Value("${app.supabase.service-role-key:}") String serviceRoleKey,
