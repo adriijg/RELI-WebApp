@@ -66,7 +66,7 @@ El proyecto sigue un esquema de versiones estructurado en formato **`1.MM.DD`**:
 ## ⚡ Características Principales
 
 ### ⚽ Competición y Calendario Inteligente
-- **Sincronización Federativa (FFM / Novanet):** Scraper automatizado y manual que descarga calendarios, campos, fechas, horas y resultados oficiales.
+- **Sincronización Federativa (FFM / Novanet):** Scraper manual (por jornada, por partido o total) y chequeos automáticos ligeros de una sola jornada: lunes 09:00 resultados del fin de semana (reintento lunes 17:00 si faltan datos) y horarios de la siguiente jornada chequeados a diario de martes a sábado hasta que la federación los publique. Domingo sin nada automático. Todo el scraping comparte cerrojo y pausa de cortesía para no aporrear a la federación.
 - **Protección de Ediciones Manuales (`manual=true`):** Los partidos creados o editados manualmente por los administradores nunca son sobrescritos por el scraper.
 - **Aislamiento de Marcadores:** Extracción de resultados bloque por bloque de tarjeta federativa, evitando contaminaciones entre partidos concurrentes.
 - **Actas Oficiales Detalladas:** Asignación individualizada de goles, minutos, amonestaciones y asistencias exclusivamente a jugadores del club, conservando MVPs y asistencias manuales.
