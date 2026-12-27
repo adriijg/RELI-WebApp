@@ -38,7 +38,7 @@ const COLUMNS = [
   { key: 'attended', label: 'Asistió', render: (value) => (value ? 'Sí' : 'No') },
 ];
 
-export default function StatsAdmin() {
+export default function StatsAdmin({ embedded = false }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -137,7 +137,7 @@ export default function StatsAdmin() {
 
   return (
     <div>
-      <PageHeader
+      <PageHeader compact={embedded}
         title="Estadísticas"
         subtitle="Registro de rendimiento por jugador y partido. Se rellena importando el acta de cada partido."
         action={

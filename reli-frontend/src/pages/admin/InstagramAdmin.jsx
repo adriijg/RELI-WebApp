@@ -50,7 +50,7 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering, on
       <header className="px-4 py-3 flex items-center justify-between gap-2 border-b border-card-border">
         <div>
           <h3 className="font-black uppercase tracking-tight text-sm">{meta?.label}</h3>
-          <p className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{meta?.hint}</p>
+          <p className="hidden sm:block text-[11px] font-bold uppercase tracking-widest text-muted-foreground">{meta?.hint}</p>
         </div>
         <Badge variant={story?.isExample ? 'yellow' : 'green'}>
           {story?.isExample ? 'Ejemplo' : 'Lista'}
@@ -59,16 +59,16 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering, on
 
       {story ? (
         <>
-          <div className="bg-black/40 px-4 py-3">
+          <div className="bg-black/40 px-3 py-2">
             <canvas
               ref={canvasRef}
               width={1080}
               height={1920}
-              className="mx-auto block h-auto w-full max-w-[min(100%,39.375vh)] sm:max-w-[270px] rounded-lg bg-re-rojo shadow-lg"
+              className="mx-auto block h-auto w-full max-w-[min(100%,30vh)] sm:max-w-[210px] rounded-lg bg-re-rojo shadow-lg"
               aria-label={`Vista previa: ${story.title}`}
             />
           </div>
-          <div className="p-4 space-y-3 mt-auto">
+          <div className="p-3 space-y-2 mt-auto">
             <p className="text-xs font-medium text-muted-foreground break-words">{story.title}</p>
             {story.isExample && (
               <p className="text-xs font-bold text-amber-600 dark:text-amber-400">
@@ -76,11 +76,11 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering, on
                 Solo sirve para ver la plantilla; no se registra ni se publica.
               </p>
             )}
-            <div className="flex flex-wrap gap-2">
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => downloadStory(canvasRef.current, `reli-${story.type.toLowerCase()}.png`)}
-                className="px-4 py-2.5 rounded-xl bg-re-rojo text-white text-[11px] font-black uppercase tracking-widest hover:brightness-110 transition"
+                className="px-2 py-2.5 rounded-xl bg-re-rojo text-white text-[11px] font-black uppercase tracking-widest hover:brightness-110 transition"
               >
                 Descargar PNG
               </button>
@@ -88,7 +88,7 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering, on
                 type="button"
                 disabled={dryRunning || story.isExample}
                 onClick={() => onDryRun(canvasRef.current, story)}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-[11px] font-black uppercase tracking-widest hover:brightness-110 transition disabled:opacity-50"
+                className="px-2 py-2.5 rounded-xl bg-emerald-600 text-white text-[11px] font-black uppercase tracking-widest hover:brightness-110 transition disabled:opacity-50"
               >
                 {dryRunning ? 'Probando…' : 'Probar publicación (dry-run)'}
               </button>
@@ -96,7 +96,7 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering, on
                 type="button"
                 disabled={publishing || dryRunning || story.isExample}
                 onClick={() => onPublish(canvasRef.current, story)}
-                className="px-4 py-2.5 rounded-xl bg-amber-500 text-black text-[11px] font-black uppercase tracking-widest hover:brightness-110 transition disabled:opacity-50"
+                className="px-2 py-2.5 rounded-xl bg-amber-500 text-black text-[11px] font-black uppercase tracking-widest hover:brightness-110 transition disabled:opacity-50"
               >
                 {publishing ? 'Publicando…' : 'Publicar historia'}
               </button>
@@ -104,7 +104,7 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering, on
                 type="button"
                 disabled={registering || story.isExample}
                 onClick={() => onRegister(story)}
-                className="px-4 py-2.5 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest hover:bg-muted/10 transition disabled:opacity-50"
+                className="px-2 py-2.5 rounded-xl border border-card-border text-[10px] font-black uppercase tracking-widest hover:bg-muted/10 transition disabled:opacity-50"
               >
                 Registrar vista previa
               </button>
@@ -445,14 +445,14 @@ export default function InstagramAdmin() {
     <div>
       <PageHeader
         title="Instagram"
-        subtitle="Las siete historias de la plantilla B con datos reales de la web. La prueba dry-run se para antes de publicar; el botón «Publicar historia» la saca de verdad en @reallisiados, con confirmación."
+        subtitle="Historias con datos reales, automatización y registro. Publicar pide confirmación."
       />
 
       {error && (
         <div className="mb-6 rounded-2xl border border-re-rojo/40 bg-re-rojo/10 px-4 py-3 text-sm font-bold">{error}</div>
       )}
 
-      <section className="mb-8 rounded-2xl border border-card-border bg-card-bg p-5 flex flex-col md:flex-row md:items-center gap-4 justify-between">
+      <section className="mb-4 rounded-2xl border border-card-border bg-card-bg p-4 flex flex-col md:flex-row md:items-center gap-3 justify-between">
         <div>
           <h2 className="font-black uppercase tracking-tight">Automatización</h2>
           <p className="text-sm text-muted-foreground font-medium mt-1 max-w-xl">
@@ -482,7 +482,11 @@ export default function InstagramAdmin() {
         </button>
       </section>
 
-      <section className="mb-8 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+      <details className="mb-4 rounded-2xl border border-card-border bg-card-bg px-4 py-3">
+        <summary className="cursor-pointer text-[11px] font-black uppercase tracking-widest">
+          Elegir partidos y jornada de las historias
+        </summary>
+        <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
         <label className="block">
           <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Próximo partido</span>
           <select
@@ -551,9 +555,10 @@ export default function InstagramAdmin() {
             className="mt-2 w-full rounded-xl border border-card-border px-3 py-2.5 font-bold text-sm bg-card-bg"
           />
         </label>
-      </section>
+        </div>
+      </details>
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {stories.map((story, index) => (
           <StoryCard
             key={STORY_TYPES[index].id}
@@ -573,8 +578,11 @@ export default function InstagramAdmin() {
         ))}
       </section>
 
-      <section className="mt-10">
-        <h2 className="font-black uppercase tracking-tight text-lg mb-4">Registro de publicaciones</h2>
+      <details className="mt-6 rounded-2xl border border-card-border bg-card-bg px-4 py-3">
+        <summary className="cursor-pointer font-black uppercase tracking-tight">
+          Registro de publicaciones{status?.publications?.length ? ` (${status.publications.length})` : ''}
+        </summary>
+        <div className="mt-4">
         {status?.publications?.length ? (
           <ul className="divide-y divide-card-border rounded-2xl border border-card-border bg-card-bg overflow-hidden">
             {status.publications.map((publication) => (
@@ -595,7 +603,8 @@ export default function InstagramAdmin() {
             message="Cuando registres una vista previa o publiques una historia aparecerá aquí. Este registro evita publicar dos veces la misma historia sin confirmarlo."
           />
         )}
-      </section>
+        </div>
+      </details>
 
       {publishConfirm && (
         <div

@@ -28,7 +28,7 @@ const COLUMNS = [
   },
 ];
 
-export default function CompetitionsAdmin() {
+export default function CompetitionsAdmin({ embedded = false }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -83,7 +83,7 @@ export default function CompetitionsAdmin() {
 
   return (
     <div>
-      <PageHeader
+      <PageHeader compact={embedded}
         title="Competiciones"
         subtitle="Ligas y torneos donde compite el equipo, ligados a cada temporada."
         action={

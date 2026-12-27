@@ -21,6 +21,39 @@ por fecha.
 
 ---
 
+## [2.3.0] — 2026-12-27
+
+### 🧭 Panel admin rediseñado: lo semanal a un toque
+- **Cuatro secciones** en vez de doce apartados planos: **Inicio**,
+  **Partido**, **Instagram** y **Más**. En móvil, barra inferior fija
+  con los cuatro huecos; en escritorio, menú lateral corto. Nada se ha
+  eliminado: todo lo anterior sigue accesible, reorganizado.
+- **Inicio** sustituye al Dashboard de contadores: próximo partido con
+  hora y pabellón, botón grande **«Sincronizar con la federación»**,
+  botón **«Meter resultado»** del último partido (avisando de que
+  meterlo a mano suprime la historia automática de resultado), estado
+  de la automatización de Instagram y últimas historias.
+- **Partido** agrupa en pestañas Equipo / Grupo / Estadísticas lo que
+  antes eran tres apartados (Partidos, Partidos de grupo y
+  Estadísticas), reutilizando las pantallas actuales.
+- **Instagram compacto:** historias en rejilla (dos columnas en móvil),
+  selectores y registro de publicaciones plegados; la pantalla pasa de
+  ~7.656 px a ~3.037 px de alto en móvil.
+- **Más** agrupa Jugadores y Noticias, y dentro **Configuración**:
+  Temporada y liga (temporadas y competiciones en una pantalla con
+  pestañas), Sincronización (vista previa e historial), Usuarios y
+  Correos.
+- **Rutas antiguas redirigidas** a su nuevo sitio conservando la query
+  (p. ej. `/admin/partidos?edit=<id>` → `/admin/partido?edit=<id>`),
+  para no romper enlaces guardados.
+- Incluye el arreglo **2.2.1** anti-retroactivos (PR #23, fusionado
+  justo antes). El sistema de publicaciones (feed) pasa a futura
+  `2.4.0`.
+- Pendiente de verificar en producción: uso real desde el móvil tras
+  un partido (sincronizar, meter resultado y publicar una historia).
+
+---
+
 ## [2.2.1] — 2026-12-27
 
 ### 🐛 Automatización Instagram: nada de historias de partidos pasados
@@ -75,7 +108,7 @@ por fecha.
 - **Migración:** `scripts/migrations/2026-12-27-instagram-nuevo-horario.sql`
   recrea la constraint de tipos con `NUEVO_HORARIO` y añade la columna
   de resultado manual. Aplicarla en producción al desplegar.
-- El sistema de publicaciones (feed) pasa a futura `2.3.0`.
+- El sistema de publicaciones (feed) pasa a futura `2.4.0` (la `2.3.0` es el rediseño del panel admin).
 - Pendiente de verificar en producción: observar una jornada en modo
   prueba con el interruptor encendido antes de publicar de verdad.
 

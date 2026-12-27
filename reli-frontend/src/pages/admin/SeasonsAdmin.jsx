@@ -27,7 +27,7 @@ const COLUMNS = [
   },
 ];
 
-export default function SeasonsAdmin() {
+export default function SeasonsAdmin({ embedded = false }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -65,7 +65,7 @@ export default function SeasonsAdmin() {
 
   return (
     <div>
-      <PageHeader
+      <PageHeader compact={embedded}
         title="Temporadas"
         subtitle="Bloques anuales a los que se enganchan las competiciones."
         action={
