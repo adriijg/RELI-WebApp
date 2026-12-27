@@ -276,6 +276,12 @@ public class FfmSyncService {
                     }
                     matchService.updateMatch(target.getId(), toRequest(competition, p, target));
                     ourUpdated = true;
+                } else if (p.date() != null) {
+                    // La jornada trae nuestro partido y aún no existe en BD
+                    // (p. ej. primera vez que se chequea la siguiente jornada
+                    // sin haber hecho nunca la sincronización total).
+                    matchService.createMatch(toRequest(competition, p, null));
+                    ourUpdated = true;
                 }
             } else if (includeNeutral) {
                 NeutralMatchDTO extNeutral = existingNeutral.get(neutralKey(p.homeCode(), p.awayCode()));
@@ -317,71 +323,194 @@ public class FfmSyncService {
         return (homeCode == null ? "" : homeCode) + "-" + (awayCode == null ? "" : awayCode);
     }
 
+    /** Tipo de chequeo automático (ver {@link FfmSyncScheduler}). */
+    public enum ScheduledCheck {
+        /** Lunes por la mañana: resultados de la jornada del fin de semana. */
+        MONDAY_MORNING,
+        /** Lunes por la tarde: reintento si faltaban datos por la mañana. */
+        MONDAY_AFTERNOON,
+        /** Martes a sábado: solo lo que siga pendiente (horarios/resultados). */
+        DAILY
+    }
+
     /**
-     * Sincroniza todas las competiciones configuradas (usado por el programador).
-     * <p>
-     * Por cada competicion hace dos cosas:
-     * <ol>
-     *   <li>Trae el resultado de la jornada mas reciente ya jugada (el domingo).</li>
-     *   <li>Intenta traer los horarios de las proximas jornadas (el proximo domingo).
-     *       Si la federacion aun no ha publicado la fecha/hora, esos partidos se
-     *       quedan como {@code SKIP} y se recogeran en la siguiente ejecucion (jueves).</li>
-     * </ol>
+     * Chequeo automático ligero: como mucho UNA jornada por chequeo y
+     * competición (~3 peticiones), nunca la temporada entera.
+     *
+     * <ul>
+     *   <li>Lunes por la mañana se traen los resultados de la última jornada
+     *       jugada (la del fin de semana).</li>
+     *   <li>Si devuelven nulo o incompletos, el lunes por la tarde se repite
+     *       esa misma jornada; si aún así faltan, se sigue chequeando cada
+     *       mañana de martes a sábado.</li>
+     *   <li>Después se miran los horarios de la siguiente jornada: si aún no
+     *       están publicados (sin hora real en BD), chequeo diario de martes
+     *       a sábado hasta que aparezcan. En cuanto están, no se vuelve a
+     *       pedir esa jornada.</li>
+     *   <li>El domingo no hay nada automático: la sincronización tras el
+     *       partido la pide Adrián a mano.</li>
+     * </ul>
+     *
+     * Si ya hay una importación/sincronización FFM en curso, el chequeo se
+     * salta entero en vez de solaparse (el siguiente cron lo recogerá).
      */
-    public void syncAllScheduled() {
-        for (Competition competition : competitionRepository.findAll()) {
-            if (competition.getFfmCompeticion() == null || competition.getFfmCompeticion().isBlank()) {
-                continue;
+    public void syncScheduled(ScheduledCheck check) {
+        if (!FfmPoliteGate.tryAcquire()) {
+            log.warn("Chequeo programado FFM {}: ya hay un trabajo FFM en curso, se salta", check);
+            return;
+        }
+        try {
+            for (Competition competition : competitionRepository.findAll()) {
+                if (competition.getFfmCompeticion() == null || competition.getFfmCompeticion().isBlank()) {
+                    continue;
+                }
+                try {
+                    syncScheduledCompetition(competition, check);
+                } catch (Exception e) {
+                    log.error("Chequeo programado FFM {}: fallo en {}", check, competition.getName(), e);
+                }
             }
-            syncScheduledResults(competition);
-            syncScheduledCalendar(competition);
+        } finally {
+            FfmPoliteGate.unlock();
         }
     }
 
-    /** Resultado de la ultima jornada jugada, registrado como una ejecucion. */
-    private void syncScheduledResults(Competition competition) {
+    private void syncScheduledCompetition(Competition competition, ScheduledCheck check) {
+        LocalDateTime now = LocalDateTime.now();
+        List<Match> matches = matchRepository.findByCompetitionId(competition.getId());
+
+        // 1) Resultados de la última jornada jugada.
+        Match last = lastPlayedMatch(matches, now);
+        if (last != null) {
+            boolean complete = resultsComplete(last,
+                    neutralMatchService.list(competition.getId(), last.getJornada()));
+            if (resultsCheckDue(check, last, complete, now)) {
+                runScheduledJornadaCheck(competition, last.getJornada(), "resultados");
+            } else {
+                log.info("Chequeo programado FFM {}: {} J{} resultados {}",
+                        check, competition.getName(), last.getJornada(),
+                        complete ? "ya completos, no se pide nada" : "fuera de ventana, no se pide nada");
+            }
+        }
+
+        // 2) Horarios de la siguiente jornada, hasta que estén publicados.
+        Match next = nextMatch(matches, now);
+        Integer nextJornada = null;
+        if (next != null) {
+            nextJornada = next.getJornada();
+        } else if (last != null && last.getDate() != null
+                && last.getDate().isAfter(now.minusDays(14))) {
+            // Aún no hay partido futuro en BD (nunca se hizo la total):
+            // la siguiente jornada es la posterior a la última jugada.
+            nextJornada = last.getJornada() + 1;
+        }
+        if (scheduleCheckDue(next, nextJornada, now)) {
+            runScheduledJornadaCheck(competition, nextJornada, "horarios");
+        } else if (nextJornada != null) {
+            log.info("Chequeo programado FFM {}: {} J{} horarios ya conocidos o fuera de ventana, no se pide nada",
+                    check, competition.getName(), nextJornada);
+        }
+    }
+
+    /** Una pasada a UNA jornada, registrada como ejecución programada. */
+    private void runScheduledJornadaCheck(Competition competition, int jornada, String what) {
         FfmSyncRun run = new FfmSyncRun();
         run.setCompetitionId(competition.getId());
         run.setCompetitionName(competition.getName());
         run.setTriggeredBy(FfmSyncRun.Trigger.SCHEDULED);
         run.setStartedAt(LocalDateTime.now());
         try {
-            Integer jornada = currentJornadaToSync(competition.getId());
-            if (jornada != null) {
-                FfmJornadaResultDTO result = syncJornadaResults(competition.getId(), jornada);
-                run.setRoundsChecked(1);
-                run.setUpdated((result.ourUpdated() ? 1 : 0) + result.neutralSaved());
-                run.setUnchanged(Math.max(0, result.games() - result.neutralSaved()));
-            }
+            FfmJornadaResultDTO result = syncJornadaResults(competition.getId(), jornada);
+            run.setRoundsChecked(1);
+            run.setUpdated((result.ourUpdated() ? 1 : 0) + result.neutralSaved());
+            run.setUnchanged(Math.max(0, result.games() - result.neutralSaved()));
             run.setStatus(FfmSyncRun.Status.OK);
             run.setFinishedAt(LocalDateTime.now());
             runRepository.save(run);
+            log.info("Chequeo programado FFM: {} J{} {} OK ({} partidos)",
+                    competition.getName(), jornada, what, result.games());
         } catch (Exception e) {
             run.setStatus(FfmSyncRun.Status.FAILED);
             run.setFinishedAt(LocalDateTime.now());
             run.setError(truncate(e.toString(), 2000));
             runRepository.save(run);
-            log.error("Sincronizacion programada FFM: fallo al traer resultados de {}", competition.getName(), e);
+            log.error("Chequeo programado FFM: fallo al traer {} de {} J{}",
+                    what, competition.getName(), jornada, e);
         }
     }
 
-    /** Calendario/horarios de las proximas jornadas. Si aun no hay fecha, no se crea nada. */
-    private void syncScheduledCalendar(Competition competition) {
-        try {
-            apply(competition.getId(), FfmSyncRun.Trigger.SCHEDULED);
-        } catch (Exception e) {
-            log.error("Sincronizacion programada FFM: fallo al traer horarios de {}", competition.getName(), e);
-        }
-    }
+    // ---------- Decisiones del chequeo automático (puras, testeables) ----------
 
-    /** Jornada mas reciente ya jugada (la unica que puede tener resultado nuevo). */
-    private Integer currentJornadaToSync(Long competitionId) {
-        LocalDateTime now = LocalDateTime.now();
-        return matchRepository.findByCompetitionId(competitionId).stream()
+    /** Último partido nuestro ya jugado (con jornada), o null si no hay. */
+    static Match lastPlayedMatch(List<Match> matches, LocalDateTime now) {
+        return matches.stream()
                 .filter(m -> m.getDate() != null && !m.getDate().isAfter(now) && m.getJornada() != null)
                 .max(Comparator.comparing(Match::getDate))
-                .map(Match::getJornada)
                 .orElse(null);
+    }
+
+    /** Próximo partido nuestro (con jornada), o null si no hay ninguno en BD. */
+    static Match nextMatch(List<Match> matches, LocalDateTime now) {
+        return matches.stream()
+                .filter(m -> m.getDate() != null && m.getDate().isAfter(now) && m.getJornada() != null)
+                .min(Comparator.comparing(Match::getDate))
+                .orElse(null);
+    }
+
+    /**
+     * Resultados completos en BD: nuestro partido finalizado (o manual, que
+     * el scraping no puede tocar) y todos los neutros de la jornada con
+     * resultado. Si falta algo, la federación devolvió nulo/incompleto y
+     * toca reintentar en el siguiente chequeo.
+     */
+    static boolean resultsComplete(Match ours, List<NeutralMatchDTO> neutrals) {
+        boolean oursOk = ours.isManual() || ours.getStatus() == MatchStatus.FINISHED;
+        if (!oursOk || neutrals == null || neutrals.isEmpty()) {
+            return false;
+        }
+        return neutrals.stream().allMatch(n -> n.getStatus() == MatchStatus.FINISHED
+                && n.getHomeGoals() != null && n.getAwayGoals() != null);
+    }
+
+    /** Horario conocido: hay hora real (no el 00:00 de «aún sin publicar»). */
+    static boolean scheduleKnown(Match next) {
+        return next != null && hasTime(next.getDate());
+    }
+
+    /**
+     * ¿Toca pedir resultados de la última jornada? El lunes por la mañana
+     * siempre (es la jornada del fin de semana, aunque Adrián la hubiera
+     * sincronizado a mano el domingo pueden faltar neutros); el resto de
+     * chequeos solo si siguen incompletos. Fuera de la ventana de 4 días
+     * desde el partido (parón, temporada acabada) no se pide nada.
+     */
+    static boolean resultsCheckDue(ScheduledCheck check, Match last, boolean complete, LocalDateTime now) {
+        if (last == null || last.getJornada() == null || last.getDate() == null) {
+            return false;
+        }
+        if (last.getDate().isBefore(now.minusDays(4))) {
+            return false;
+        }
+        return check == ScheduledCheck.MONDAY_MORNING || !complete;
+    }
+
+    /**
+     * ¿Toca pedir horarios de la siguiente jornada? Solo si aún no están
+     * publicados y el partido es cercano (10 días); un partido manual no se
+     * toca. Si el partido aún no existe en BD ({@code next == null} pero hay
+     * jornada siguiente deducida), toca pedirla para crearlo.
+     */
+    static boolean scheduleCheckDue(Match next, Integer nextJornada, LocalDateTime now) {
+        if (nextJornada == null) {
+            return false;
+        }
+        if (next == null) {
+            return true;
+        }
+        if (next.isManual() || scheduleKnown(next)) {
+            return false;
+        }
+        return !next.getDate().isAfter(now.plusDays(10));
     }
 
     @Transactional(readOnly = true)
@@ -419,7 +548,7 @@ public class FfmSyncService {
         }
     }
 
-    private HttpClient openSession() throws Exception {
+    private HttpClient openSession(boolean polite) throws Exception {
         checkCredentials();
         HttpClient client = HttpClient.newBuilder()
                 .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL))
@@ -435,6 +564,9 @@ public class FfmSyncService {
             throw new IllegalStateException("Falta FFM_DEVICE_ID en el servidor (device-id autorizado de Novanet)");
         }
         String deviceId = ffmDeviceId.trim();
+        if (polite) {
+            FfmPoliteGate.politePause();
+        }
         String loginBody = "NUser=" + urlEncode(ffmUser)
                 + "&NPass=" + urlEncode(ffmPassword)
                 + "&deviceid=" + urlEncode(deviceId)
@@ -475,16 +607,16 @@ public class FfmSyncService {
 
     private List<FfmMatch> fetchOurMatches(FfmConfig config) {
         try {
-            HttpClient client = openSession();
+            HttpClient client = openSession(false);
             // Descubrir jornadas desde la primera pagina
-            String first = fetchJornada(client, config, 1);
+            String first = fetchJornada(client, config, 1, false);
             List<Integer> rounds = roundRange(first);
             List<FfmMatch> all = new ArrayList<>(parseJornada(first, 1, config.ourCode()));
             for (int round : rounds) {
                 if (round == 1) {
                     continue;
                 }
-                all.addAll(parseJornada(fetchJornada(client, config, round), round, config.ourCode()));
+                all.addAll(parseJornada(fetchJornada(client, config, round, false), round, config.ourCode()));
             }
             List<FfmMatch> ours = new ArrayList<>();
             for (FfmMatch match : all) {
@@ -512,8 +644,8 @@ public class FfmSyncService {
     /** Una sola sesion + una sola peticion: descarga y parsea UNA jornada. */
     private List<FfmMatch> fetchJornadaMatches(FfmConfig config, int jornada) {
         try {
-            HttpClient client = openSession();
-            List<FfmMatch> parsed = parseJornada(fetchJornada(client, config, jornada), jornada, config.ourCode());
+            HttpClient client = openSession(true);
+            List<FfmMatch> parsed = parseJornada(fetchJornada(client, config, jornada, true), jornada, config.ourCode());
             if (parsed.isEmpty()) {
                 throw new IllegalStateException(
                         "La federación no devolvió partidos de la jornada " + jornada
@@ -530,7 +662,7 @@ public class FfmSyncService {
         }
     }
 
-    private String fetchJornada(HttpClient client, FfmConfig config, int round) throws Exception {
+    private String fetchJornada(HttpClient client, FfmConfig config, int round, boolean polite) throws Exception {
         String url = baseUrl + "/nfg/NPcd/NFG_CmpJornada"
                 + "?cod_primaria=" + urlEncode(codPrimaria)
                 + "&CodCompeticion=" + urlEncode(config.competicion())
@@ -539,9 +671,16 @@ public class FfmSyncService {
                 + "&CodJornada=" + round
                 + "&cod_agrupacion=" + urlEncode(codAgrupacion)
                 + "&Sch_Tipo_Juego=" + urlEncode(tipoJuego);
+        if (polite) {
+            FfmPoliteGate.politePause();
+        }
         HttpResponse<byte[]> response = client.send(
                 HttpRequest.newBuilder(URI.create(url)).GET().timeout(Duration.ofSeconds(30)).build(),
                 HttpResponse.BodyHandlers.ofByteArray());
+        if (response.statusCode() == 403 || response.statusCode() == 429) {
+            throw new IllegalStateException("La federación está limitando las peticiones desde nuestra IP (HTTP "
+                    + response.statusCode() + "). Espera unos minutos y reintenta");
+        }
         if (response.statusCode() != 200) {
             throw new IllegalStateException("La federacion devolvio HTTP " + response.statusCode());
         }

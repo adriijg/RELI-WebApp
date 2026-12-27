@@ -33,7 +33,9 @@ public class RosterScrapeService {
             "../scripts/ffmadrid_acta_import.py",
     };
 
-    private static final ReentrantLock SCRAPE_LOCK = new ReentrantLock();
+    // Cerrojo compartido con actas y sincronización: nunca dos trabajos
+    // contra Novanet a la vez desde nuestra IP.
+    private static final ReentrantLock SCRAPE_LOCK = FfmPoliteGate.lockObject();
     private static final long PROCESS_TIMEOUT_SECONDS = 120;
 
     private final MatchRepository matchRepository;

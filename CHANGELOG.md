@@ -7,6 +7,17 @@ El esquema de versiones sigue el patrón `1.MM.DD` (Versión 1, mes y día de la
 
 ---
 
+## [1.12.27] — 2026-12-27
+
+### ⚽ Scraping automático ligero (una jornada por chequeo)
+- **Adiós a la pasada total automática:** antes el programado (lunes/jueves) redescargaba todas las jornadas de cada competición (~52 peticiones). Ahora cada chequeo pide como mucho **una jornada por competición** (~3 peticiones: sesión + login + jornada), y si ya está todo en BD no pide nada.
+- **Nuevo flujo (hora peninsular, `Europe/Madrid` explícita en los crons):** lunes 09:00 resultados de la jornada del fin de semana; si la federación devuelve nulo o incompleto, reintento el lunes 17:00 y, si aún faltan, cada mañana de martes a sábado. Los horarios de la siguiente jornada se chequean a diario (martes-sábado 09:00) hasta que estén publicados; en cuanto hay hora real en BD dejan de pedirse. **El domingo no hay nada automático**: la sincronización tras el partido se sigue pidiendo a mano desde el panel.
+- **Ventanas de seguridad:** resultados solo dentro de los 4 días siguientes al partido y horarios solo si el próximo partido es en 10 días o menos (parones y fin de temporada no generan peticiones). Si la siguiente jornada aún no existe en BD, el chequeo la crea al traerla.
+- **Puerta única educada (`FfmPoliteGate`):** automático, manual por jornada/partido, actas e importación de acta comparten cerrojo (nunca dos trabajos contra Novanet a la vez; el chequeo automático se salta si hay una importación en curso) y pausa de cortesía de 2,5 s + jitter entre peticiones, como ya hacían las actas. La sincronización total manual se queda como estaba, sin pausa (con ella tardaría más de un minuto).
+- **Configuración:** desaparece `FFM_SYNC_CRON`; crons ajustables con `FFM_SYNC_CRON_MONDAY_MORNING`, `FFM_SYNC_CRON_MONDAY_AFTERNOON` y `FFM_SYNC_CRON_DAILY`. `FFM_SYNC_ENABLED=false` sigue apagándolo todo.
+- **Verificación:** tests nuevos `FfmScheduledSyncTest` (decisiones de chequeo, crons sin domingo con zona Europe/Madrid, puerta compartida/pausa y chequeo que no pide nada si ya está todo); suite backend completa **92/92 en verde**. Sin scraping real contra Novanet para probar.
+- **Siguientes pasos:** comprobar el lunes 28 a las 09:00 la primera ejecución del nuevo flujo en `ffm_sync_runs` (resultados de la jornada del finde) y que el chequeo de horarios se detiene solo cuando la federación publique la hora. Pendientes RELI conocidos sin cambios: gestor de correos (contraseña de aplicación de Gmail), job Python en CI, fase 2 de Instagram ligada a estos chequeos.
+
 ## [1.12.26] — 2026-12-26
 
 ### 📸 Instagram automatizado (fase 1)

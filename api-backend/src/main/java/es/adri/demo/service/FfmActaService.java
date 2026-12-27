@@ -50,9 +50,6 @@ public class FfmActaService {
     private static final Pattern RE_ROUND_OPT =
             Pattern.compile("<option[^>]*value=\"(\\d+)\"[^>]*>\\s*\\d+\\s*-\\s*(\\d{2}-\\d{2}-\\d{4})");
 
-    /** Pausa mínima entre peticiones a la federación (también entre operaciones). */
-    private static final long MIN_GAP_MS = 2500;
-
     private final CompetitionRepository competitionRepository;
 
     @Value("${app.ffm.base-url:https://parla.ffmadrid.es}")
@@ -70,9 +67,6 @@ public class FfmActaService {
     @Value("${app.ffm.tipo-juego:3}")
     private String tipoJuego;
 
-    private final Object ffmLock = new Object();
-    private long lastFfmCall = 0;
-
     public FfmActaService(CompetitionRepository competitionRepository) {
         this.competitionRepository = competitionRepository;
     }
@@ -87,7 +81,8 @@ public class FfmActaService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La competición no tiene configuración FFM");
         }
         checkCredentials();
-        synchronized (ffmLock) {
+        FfmPoliteGate.lock();
+        try {
             try {
                 HttpClient client = newClient();
                 login(client);
@@ -118,6 +113,8 @@ public class FfmActaService {
             } catch (Exception e) {
                 throw toGateway(e);
             }
+        } finally {
+            FfmPoliteGate.unlock();
         }
     }
 
@@ -127,7 +124,8 @@ public class FfmActaService {
         if (codacta == null || !codacta.matches("\\d+")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CodActa no válido");
         }
-        synchronized (ffmLock) {
+        FfmPoliteGate.lock();
+        try {
             try {
                 HttpClient client = newClient();
                 login(client);
@@ -153,6 +151,8 @@ public class FfmActaService {
             } catch (Exception e) {
                 throw toGateway(e);
             }
+        } finally {
+            FfmPoliteGate.unlock();
         }
     }
 
@@ -162,7 +162,8 @@ public class FfmActaService {
         if (codacta == null || !codacta.matches("\\d+")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CodActa no válido");
         }
-        synchronized (ffmLock) {
+        FfmPoliteGate.lock();
+        try {
             try {
                 HttpClient client = newClient();
                 login(client);
@@ -182,6 +183,8 @@ public class FfmActaService {
             } catch (Exception e) {
                 throw toGateway(e);
             }
+        } finally {
+            FfmPoliteGate.unlock();
         }
     }
 
@@ -220,22 +223,7 @@ public class FfmActaService {
     }
 
     private void politePause() {
-        long wait;
-        synchronized (ffmLock) {
-            // Pequeña espera aleatoria para no parecer un robot con cadencia fija
-            long jitter = 500 + (long) (Math.random() * 1500);
-            wait = Math.max(0, (lastFfmCall + MIN_GAP_MS + jitter) - System.currentTimeMillis());
-        }
-        if (wait > 0) {
-            try {
-                Thread.sleep(wait);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
-        synchronized (ffmLock) {
-            lastFfmCall = System.currentTimeMillis();
-        }
+        FfmPoliteGate.politePause();
     }
 
     private void login(HttpClient client) throws Exception {
@@ -370,7 +358,8 @@ public class FfmActaService {
         Competition competition = competitionRepository.findById(competitionId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Competición no encontrada"));
         checkCredentials();
-        synchronized (ffmLock) {
+        FfmPoliteGate.lock();
+        try {
             try {
                 HttpClient client = newClient();
                 login(client);
@@ -384,6 +373,8 @@ public class FfmActaService {
             } catch (Exception e) {
                 throw toGateway(e);
             }
+        } finally {
+            FfmPoliteGate.unlock();
         }
     }
 }
