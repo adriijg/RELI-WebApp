@@ -104,21 +104,29 @@ Configuración en el `.env` del NAS: `INSTAGRAM_ACCESS_TOKEN`,
 endpoint responde 503 y no sube nada. Tras desplegar hay que **recrear**
 el contenedor backend para que recargue el `env_file`.
 
+Ojo con la base de datos: Hibernate (`ddl-auto=update`) crea columnas
+nuevas, pero **no actualiza las check constraints que ya existen**. El
+primer intento de dry-run (2026-12-27) falló al insertar con estado
+`DRY_RUN` porque la constraint de producción era anterior a ese valor del
+enum. Se arregló recreando la constraint con la migración
+`scripts/migrations/2026-12-27-instagram-publications-status-dry-run.sql`
+(aplicada en producción ese mismo día). Al añadir un valor a un enum,
+su constraint se migra a mano.
+
 En escritorio la vista previa del panel ya no ocupa todo el ancho de la
 tarjeta: altura limitada y ancho 9:16, para no tener que bajar media
 pantalla por historia. En móvil se mantiene como estaba.
 
 ## Siguientes pasos (en orden)
 
-### 1. Fusionar la prueba dry-run y probarla en producción
+### 1. Probar el dry-run en producción
 
-- Fusionar el PR del dry-run (fusionar a `main` despliega en el NAS).
-- Recrear el contenedor backend para que cargue `INSTAGRAM_ACCESS_TOKEN`
-  e `INSTAGRAM_USER_ID` del `.env` (un `docker restart` no recarga el
-  `env_file`).
-- Pulsar «Probar publicación (dry-run)» en una historia real y comprobar:
-  responde contenedor `FINISHED`, la imagen se ve en Supabase y **no**
-  aparece nada en @reallisiados.
+- ✅ PR #16 fusionado y desplegado en el NAS el 2026-12-27; backend
+  recreado con el token cargado del `.env`.
+- ✅ Constraint de estados migrada en producción (ver nota de arriba).
+- Pendiente: pulsar «Probar publicación (dry-run)» en una historia real y
+  comprobar que responde contenedor `FINISHED`, la imagen se ve en
+  Supabase y **no** aparece nada en @reallisiados.
 - `FFM_DEVICE_ID` ya está en el `.env` del NAS desde el 2026-12-26/27 y el
   scraping quedó restablecido; queda la confirmación automática del lunes.
 
