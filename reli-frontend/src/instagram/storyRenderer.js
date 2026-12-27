@@ -1,8 +1,8 @@
 /**
  * Motor de render de historias 1080x1920 (plantilla B «cartel brutalista»).
  *
- * Dibuja en un <canvas> la misma familia aprobada en el mockup
- * (docs/instagram-automatizado.md): bloques rojo/negro con dorado,
+ * Dibuja en un <canvas> la familia visual del club: bloques
+ * rojo/negro con dorado,
  * tipografía condensada enorme y cortes diagonales. Sin IA y sin coste:
  * los textos salen de los datos reales que prepara storyData.js.
  */

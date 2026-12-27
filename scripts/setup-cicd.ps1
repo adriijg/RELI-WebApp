@@ -65,4 +65,4 @@ gh secret list --repo $Repo
 gh variable list --repo $Repo
 
 Write-Host ""
-Write-Host "Siguiente paso: levantar el runner en el NAS (ver nas-deploy/README.md)." -ForegroundColor Yellow
+Write-Host "Siguiente paso: levantar el runner en el NAS." -ForegroundColor Yellow
