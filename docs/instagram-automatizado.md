@@ -192,7 +192,19 @@ intento en `instagram_publications` con clave `AUTO:<historia>`. Si
 Adrián ya publicó esa historia a mano, la automatización la salta. Un
 intento `FAILED` se reintenta en la siguiente evaluación; un registro
 en dry-run pasa a publicación real al desactivar el modo prueba,
-reutilizando la misma fila.
+reutilizando la misma fila, **solo si sigue vigente** (2.2.1).
+
+**Regla anti-retroactivos (2.2.1):** nuevo horario/horario actualizado,
+previa y hoy jugamos solo actúan para partidos futuros; un horario de
+un partido ya jugado o en curso no genera historia. Borde real: al
+encender el modo prueba el 2026-12-27 a las 20:45 salió el «Nuevo
+horario» de la J11 jugada ese día a las 16:00 porque no había registro
+previo. Además, un registro dry-run caducado (partido ya pasado o
+fuera de la ventana de su tipo: nuevo horario 14 días, previa 24 h,
+hoy jugamos 2 h, resultado 4 días, clasificación 5 días, quinteto
+7 días) se marca `DISCARDED` en la siguiente evaluación y nunca se
+publica al desactivar el dry-run; ese registro de la J11 queda así
+descartado e inofensivo.
 
 ### Render en servidor
 
