@@ -13,8 +13,9 @@ nada** en Instagram. La cuenta del club ya es profesional, está conectada
 a la app Meta «RELI-WebApp» (caso de uso de Instagram, inicio de sesión
 unificado) y el token de usuario del sistema —sin caducidad— vive solo en
 el `.env` del NAS; verificado contra la API que @reallisiados responde.
-La prueba dry-run (abajo) está implementada en rama, pendiente de fusionar,
-desplegar y pulsar el botón en el panel.
+La prueba dry-run (abajo) está fusionada, desplegada y **verificada en
+producción el 2026-12-27 a las 18:36 CET**: contenedor de historia en
+Meta `FINISHED` sin publicar nada.
 
 ## Plantilla elegida
 
@@ -74,7 +75,7 @@ bucket `images` de Supabase que ya tiene la web, carpeta `instagram/`,
 subiendo desde el backend con la clave de servidor (nunca desde el
 navegador con la anon key).
 
-## Prueba dry-run contra Meta (implementada, sin publicar)
+## Prueba dry-run contra Meta (verificada en producción, sin publicar)
 
 Botón **«Probar publicación (dry-run)»** en cada historia real del panel.
 El flujo, en lenguaje normal:
@@ -119,18 +120,29 @@ pantalla por historia. En móvil se mantiene como estaba.
 
 ## Siguientes pasos (en orden)
 
-### 1. Probar el dry-run en producción
+### 1. Probar el dry-run en producción ✅
 
 - ✅ PR #16 fusionado y desplegado en el NAS el 2026-12-27; backend
   recreado con el token cargado del `.env`.
 - ✅ Constraint de estados migrada en producción (ver nota de arriba).
-- Pendiente: pulsar «Probar publicación (dry-run)» en una historia real y
-  comprobar que responde contenedor `FINISHED`, la imagen se ve en
-  Supabase y **no** aparece nada en @reallisiados.
+- ✅ **Verificado el 2026-12-27 a las 18:36 CET:** Adrián pulsó
+  «Probar publicación (dry-run)» desde el móvil en la historia
+  «Hoy jugamos» (J11 vs Aquí No Hay Quien Marque F.S.) y el panel
+  respondió «Prueba correcta: Meta creó el contenedor y la imagen le
+  vale. No se ha publicado nada; el contenedor caduca en 24 horas.
+  Contenedor en Meta: FINISHED». Cadena completa probada en
+  producción: canvas → JPEG → backend en el NAS → Supabase
+  (`images/instagram/`) → contenedor de historia en Meta `FINISHED`,
+  sin publicar.
 - `FFM_DEVICE_ID` ya está en el `.env` del NAS desde el 2026-12-26/27 y el
   scraping quedó restablecido; queda la confirmación automática del lunes.
 
-### 2. Fase 2 — Disparadores junto al scraping
+### 2. Fase 2 — Publicar de verdad y disparadores junto al scraping
+
+Pendiente del sí de Adrián: primera publicación real y disparadores
+automáticos del scraping, con el interruptor apagado hasta entonces.
+El sistema de publicaciones (feed), además de historias, queda como
+futura `2.1.0`.
 
 - El scraping FFM importa partidos y horarios → se programan prepartido y
   «hoy jugamos».
