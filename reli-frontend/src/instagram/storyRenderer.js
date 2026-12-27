@@ -565,3 +565,20 @@ export function downloadStory(canvas, filename) {
     URL.revokeObjectURL(url);
   }, 'image/png');
 }
+
+/**
+ * Exporta el canvas como JPEG (Instagram no acepta PNG para publicar).
+ * Devuelve una Promise<Blob> para enviarlo al backend en la prueba dry-run.
+ */
+export function storyToJpegBlob(canvas, quality = 0.92) {
+  return new Promise((resolve, reject) => {
+    if (!canvas) {
+      reject(new Error('No hay vista previa que exportar'));
+      return;
+    }
+    canvas.toBlob((blob) => {
+      if (blob) resolve(blob);
+      else reject(new Error('No se pudo generar el JPEG de la historia'));
+    }, 'image/jpeg', quality);
+  });
+}

@@ -5,11 +5,16 @@ una cuenta de Instagram del club para publicar historias sola, sin entrar a
 generar nada a mano. Las historias salen de una plantilla madre y de los
 datos reales que ya viven en la web y en el scraping de la federación (FFM).
 
-**Estado a 2026-12-26:** fase 1 desplegada en producción y verificada tras
+**Estado a 2026-12-27:** fase 1 desplegada en producción y verificada tras
 el CD del NAS. PR #10 fusionado (`cfe1e7e`) y arreglo de la tarjeta
 derrota/empate PR #12 fusionado (`07b891a`). El interruptor de
 automatización sigue **apagado por defecto** y todavía **no se publica
-nada** en Instagram.
+nada** en Instagram. La cuenta del club ya es profesional, está conectada
+a la app Meta «RELI-WebApp» (caso de uso de Instagram, inicio de sesión
+unificado) y el token de usuario del sistema —sin caducidad— vive solo en
+el `.env` del NAS; verificado contra la API que @reallisiados responde.
+La prueba dry-run (abajo) está implementada en rama, pendiente de fusionar,
+desplegar y pulsar el botón en el panel.
 
 ## Plantilla elegida
 
@@ -63,28 +68,59 @@ abrir el panel y la descarga PNG va al dispositivo de quien la descarga.
 En base de datos solo queda el registro de vistas previas/publicaciones
 (`instagram_publications`) para deduplicar, no el archivo de imagen.
 
-Para la fase 3 sí hará falta guardar cada imagen con URL pública, porque
-Instagram descarga la imagen desde internet para publicarla. Lo previsto es
-usar el bucket `images` de Supabase que ya tiene la web, con una carpeta
-para Instagram, subiendo desde el backend con la clave de servidor (nunca
-desde el navegador con la anon key).
+Para publicar sí hace falta guardar cada imagen con URL pública, porque
+Instagram descarga la imagen desde internet para publicarla. Se usa el
+bucket `images` de Supabase que ya tiene la web, carpeta `instagram/`,
+subiendo desde el backend con la clave de servidor (nunca desde el
+navegador con la anon key).
+
+## Prueba dry-run contra Meta (implementada, sin publicar)
+
+Botón **«Probar publicación (dry-run)»** en cada historia real del panel.
+El flujo, en lenguaje normal:
+
+1. La historia se dibuja en el navegador (canvas 1080×1920, no HTML/CSS) y
+   se exporta como **JPEG** — Instagram no acepta PNG para publicar.
+2. El backend sube ese JPEG a Supabase (`images/instagram/`). Supabase es
+   el intermediario porque la API de Meta **no acepta que le subamos el
+   archivo**: se le pasa una URL pública y son sus servidores quienes
+   descargan la imagen. Servirla desde el NAS expondría la casa y
+   dependería de su conexión; Supabase ya aloja las imágenes de la web.
+   Ojo: la imagen queda en una URL pública; quien tenga el enlace puede
+   verla aunque no se publique en Instagram.
+3. El backend crea el contenedor de historia en Meta
+   (`POST /{ig-user-id}/media`, `media_type=STORIES`, Graph v27, token
+   solo desde el entorno) y consulta su estado hasta `FINISHED`, `ERROR`
+   o timeout acotado.
+4. **Ahí se para.** Nunca se llama al paso que publica —el cliente de Meta
+   ni siquiera tiene ese método—, aunque `INSTAGRAM_DRY_RUN` sea false. El
+   contenedor caduca solo a las 24 horas y en Instagram no aparece nada.
+5. El intento queda registrado en `instagram_publications` con estado
+   `DRY_RUN` (o `FAILED`), URL de la imagen, ID y estado del contenedor,
+   sin fecha de publicación.
+
+Configuración en el `.env` del NAS: `INSTAGRAM_ACCESS_TOKEN`,
+`INSTAGRAM_USER_ID`, `INSTAGRAM_DRY_RUN=true`. Sin token o sin ID el
+endpoint responde 503 y no sube nada. Tras desplegar hay que **recrear**
+el contenedor backend para que recargue el `env_file`.
+
+En escritorio la vista previa del panel ya no ocupa todo el ancho de la
+tarjeta: altura limitada y ancho 9:16, para no tener que bajar media
+pantalla por historia. En móvil se mantiene como estaba.
 
 ## Siguientes pasos (en orden)
 
-### 1. `FFM_DEVICE_ID` en el NAS y prueba real de scraping
+### 1. Fusionar la prueba dry-run y probarla en producción
 
-Sigue ausente del `.env` del NAS (comprobado el 2026-12-25: `grep`
-devolvió 0), así que la importación de actas falla cerrada y el pospartido
-automático no tiene datos. Pasos:
-
-- Obtenerlo autorizando el dispositivo en la intranet Novanet de la FFM o
-  copiando el `device_id` de un navegador autorizado. Valorar rotarlo,
-  porque el anterior estuvo en el repo.
-- Pegarlo solo en el `.env` del NAS (`/volume1/docker/reli-app/.env`),
-  nunca por chat.
-- Recrear el contenedor backend para que recargue el `env_file` (un
-  `docker restart` no basta).
-- Probar sync FFM e importación de un acta real de extremo a extremo.
+- Fusionar el PR del dry-run (fusionar a `main` despliega en el NAS).
+- Recrear el contenedor backend para que cargue `INSTAGRAM_ACCESS_TOKEN`
+  e `INSTAGRAM_USER_ID` del `.env` (un `docker restart` no recarga el
+  `env_file`).
+- Pulsar «Probar publicación (dry-run)» en una historia real y comprobar:
+  responde contenedor `FINISHED`, la imagen se ve en Supabase y **no**
+  aparece nada en @reallisiados.
+- `FFM_DEVICE_ID` ya está en el `.env` del NAS desde el 2026-12-26/27 y el
+  scraping quedó restablecido; queda la confirmación automática del lunes.
 
 ### 2. Fase 2 — Disparadores junto al scraping
 

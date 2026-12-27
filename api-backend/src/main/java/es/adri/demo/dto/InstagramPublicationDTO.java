@@ -19,6 +19,9 @@ public class InstagramPublicationDTO {
     private Long seasonId;
     private Integer jornada;
     private String title;
+    private String imageUrl;
+    private String containerId;
+    private String containerStatus;
     private LocalDateTime createdAt;
     private LocalDateTime publishedAt;
 
@@ -32,6 +35,9 @@ public class InstagramPublicationDTO {
                 publication.getSeasonId(),
                 publication.getJornada(),
                 publication.getTitle(),
+                publication.getImageUrl(),
+                publication.getContainerId(),
+                publication.getContainerStatus(),
                 publication.getCreatedAt(),
                 publication.getPublishedAt());
     }
