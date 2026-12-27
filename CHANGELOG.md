@@ -8,9 +8,13 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 año —enero sería `1.1.x`, que parece anterior a `1.12.x`—, así que desde
 la **2.0.0** (2026-12-27) se usa versionado semántico simple:
 
-- **Correcciones:** `2.0.1`, `2.0.2`… (tercer número).
-- **Funcionalidades nuevas:** `2.1.0`, `2.2.0`… (segundo número).
-- **Cambio grande o ruptura:** `3.0.0` (primer número).
+- **Primer número (mayor) — identidad visual:** la `2.x` es la identidad
+  actual de la web. El rediseño de UI que Adrián planea para el próximo
+  verano (limpieza y nueva identidad visual) será la **`3.0.0`**.
+- **Número del medio (menor) — implementaciones:** funcionalidades
+  nuevas, p. ej. `2.1.0` para el sistema de publicaciones de Instagram.
+- **Número de la derecha (parche) — bug fixes:** correcciones, p. ej.
+  `2.0.1`, `2.0.2`…
 
 El historial anterior a la 2.0.0 se conserva tal cual, con su numeración
 por fecha.
