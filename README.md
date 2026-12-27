@@ -6,7 +6,7 @@
 
   **Plataforma integral de gestión deportiva, estadísticas avanzadas, actas federativas y comunidad para el club Real Lisiados Fútbol Sala.**
 
-  [![Version](https://img.shields.io/badge/version-v1.11.16-E21D2C.svg?style=for-the-badge)](CHANGELOG.md)
+  [![Version](https://img.shields.io/badge/version-v2.0.0-E21D2C.svg?style=for-the-badge)](CHANGELOG.md)
   [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg?style=for-the-badge)](https://github.com/tu-usuario/RELI-WebApp/actions)
   [![Coverage](https://img.shields.io/badge/tests-64%2F64%20passed-success.svg?style=for-the-badge)](api-backend/src/test)
   [![License](https://img.shields.io/badge/license-All%20Rights%20Reserved-red.svg?style=for-the-badge)](#-licencia-y-derechos-de-autor)
@@ -44,16 +44,27 @@
 
 ## 🏷️ Estado del Proyecto y Versionado
 
-El proyecto sigue un esquema de versiones estructurado en formato **`1.MM.DD`**:
-* **`1`**: Versión principal de la plataforma.
-* **`MM`**: Mes de la entrega (ej. `11` = Noviembre).
-* **`DD`**: Día de la release o iteración (ej. `16`).
+Hasta la `v1.12.27` el proyecto siguió un esquema por fecha en formato
+**`1.MM.DD`** (mes y día de la entrega). Ese esquema se rompe al cambiar
+de año —enero sería `1.1.x`, que parece anterior a `1.12.x`—, así que
+desde la **`v2.0.0`** (27 de diciembre de 2026) se usa **versionado
+semántico simple**:
 
-### 📌 Versión Actual: `v1.12.13` (13 de Diciembre de 2026)
+* **Primer número (mayor) — identidad visual:** la `2.x` es la identidad
+  actual; el rediseño de UI previsto para el próximo verano será la
+  **`3.0.0`**.
+* **Número del medio (menor) — implementaciones:** funcionalidades
+  nuevas, p. ej. `2.1.0` para el sistema de publicaciones de Instagram.
+* **Número de la derecha (parche) — bug fixes:** correcciones, p. ej.
+  `2.0.1`, `2.0.2`…
+
+### 📌 Versión Actual: `v2.0.0` (27 de Diciembre de 2026)
 
 | Versión | Fecha | Estado | Hitos Clave |
 | :--- | :--- | :--- | :--- |
-| **`v1.12.13`** | 13/12/2026 | En rama `fix/quinteto-nombres-y-email-log` | Corrección de nombres en el ranking del quinteto ideal del año (el backend devuelve nombre/apodo/posición; antes salía el ID de jugadores no convocados esa jornada) y aviso en logs si el envío de correos está desactivado. |
+| **`v2.0.0`** | 27/12/2026 | **Producción** | Salto a versionado semántico. Automatización de Instagram: app de Meta creada, @reallisiados conectado con token verificado y prueba dry-run desplegada en el panel admin (crea el contenedor en Meta sin publicar; pendiente confirmar la llamada real reintentando el botón). Scraping automático ligero por jornada, correos fiables con alertas al admin y vista previa de historias acotada en escritorio. |
+| **`v1.12.27`** | 27/12/2026 | Desplegado | Última versión del esquema por fecha: scraping automático ligero, correos fiables y prueba dry-run de Instagram. |
+| **`v1.12.13`** | 13/12/2026 | Desplegado | Corrección de nombres en el ranking del quinteto ideal del año (el backend devuelve nombre/apodo/posición; antes salía el ID de jugadores no convocados esa jornada) y aviso en logs si el envío de correos está desactivado. |
 | **`v1.11.16`** | 16/11/2026 | **Producción** | Blindaje de partidos manuales (`manual=true`), corrección de scraping por tarjetas aisladas, actas federativas sin cruce de rivales, sincronización SMTP de Gmail y timeouts. |
 | **`v1.11.15`** | 15/11/2026 | Desplegado | Soporte multitorneo/copas, partidos de fase de grupos, formato horario español y refuerzo de seguridad en Nginx. |
 | **`v1.10.24`** | 24/10/2026 | Desplegado | Votaciones de quinteto de la jornada, panel de administración con preview de correos e integración con Supabase Storage. |
