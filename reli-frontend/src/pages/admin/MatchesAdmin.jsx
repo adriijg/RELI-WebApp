@@ -489,7 +489,7 @@ function ActaExtra({ matchId }) {
   );
 }
 
-export default function MatchesAdmin() {
+export default function MatchesAdmin({ embedded = false }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -699,7 +699,7 @@ export default function MatchesAdmin() {
 
   return (
     <div>
-      <PageHeader
+      <PageHeader compact={embedded}
         title="Partidos"
         subtitle="Gestiona el calendario, el acta y los goleadores."
         action={
@@ -751,7 +751,15 @@ export default function MatchesAdmin() {
         initialValue={editing}
         onClose={() => setModalOpen(false)}
         onSubmit={handleSubmit}
-        extra={editing?.id ? <ActaExtra matchId={editing.id} /> : null}
+        extra={(
+          <div className="space-y-3">
+            <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-bold">
+              Si guardas aquí el resultado a mano, la historia automática de
+              resultado no se sube: la publicas tú desde Instagram cuando quieras.
+            </p>
+            {editing?.id ? <ActaExtra matchId={editing.id} /> : null}
+          </div>
+        )}
         onDelete={editing?.id ? () => setDeleteTarget(editing) : undefined}
         deleteLabel="Borrar partido y todos sus datos"
       />

@@ -15,13 +15,13 @@ export default function AdminMatchEditButton({ matchId, variant = 'icon', classN
 
   const go = (e) => {
     e?.stopPropagation?.();
-    navigate(`/admin/partidos?edit=${matchId}`);
+    navigate(`/admin/partido?edit=${matchId}`);
   };
   const onKeyDown = (e) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       e.stopPropagation();
-      navigate(`/admin/partidos?edit=${matchId}`);
+      navigate(`/admin/partido?edit=${matchId}`);
     }
   };
 

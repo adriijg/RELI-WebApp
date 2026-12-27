@@ -272,7 +272,11 @@ Montada según la definición cerrada de arriba: nuevo horario, previa
 mete a mano), clasificación el lunes y quinteto el viernes. Pendiente:
 fusionar, desplegar, aplicar la migración y observar una jornada en
 modo prueba antes de desactivar el dry-run. El sistema de
-publicaciones (feed), además de historias, queda como futura `2.3.0`.
+publicaciones (feed), además de historias, queda como futura `2.4.0`
+(la `2.3.0` es el rediseño del panel admin: Inicio, Partido,
+Instagram y Más, con el estado de la automatización y las últimas
+historias también en Inicio, y la pantalla de Instagram compacta
+con selectores y registro plegados).
 
 ### 3. Fase 3 — Cuenta, almacenamiento público y publicación
 

@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { LEGACY_REDIRECTS, legacyRedirectTarget } from './admin/navigation';
 import { motion, MotionConfig } from 'framer-motion';
 import { useApp } from './context/AppContext';
 import Navbar from './components/Navbar';
@@ -21,17 +22,16 @@ const EmailActionPage = lazy(() => import('./pages/EmailActionPage'));
 
 const AdminLayout = lazy(() => import('./components/admin/AdminLayout'));
 const Dashboard = lazy(() => import('./pages/admin/Dashboard'));
-const MatchesAdmin = lazy(() => import('./pages/admin/MatchesAdmin'));
-const GroupMatchesAdmin = lazy(() => import('./pages/admin/GroupMatchesAdmin'));
+const PartidoAdmin = lazy(() => import('./pages/admin/PartidoAdmin'));
 const NewsAdmin = lazy(() => import('./pages/admin/NewsAdmin'));
 const PlayersAdmin = lazy(() => import('./pages/admin/PlayersAdmin'));
-const SeasonsAdmin = lazy(() => import('./pages/admin/SeasonsAdmin'));
-const CompetitionsAdmin = lazy(() => import('./pages/admin/CompetitionsAdmin'));
-const StatsAdmin = lazy(() => import('./pages/admin/StatsAdmin'));
 const UsersAdmin = lazy(() => import('./pages/admin/UsersAdmin'));
 const SyncAdmin = lazy(() => import('./pages/admin/SyncAdmin'));
 const EmailsAdmin = lazy(() => import('./pages/admin/EmailsAdmin'));
 const InstagramAdmin = lazy(() => import('./pages/admin/InstagramAdmin'));
+const MasAdmin = lazy(() => import('./pages/admin/MasAdmin'));
+const ConfiguracionAdmin = lazy(() => import('./pages/admin/ConfiguracionAdmin'));
+const TemporadaLigaAdmin = lazy(() => import('./pages/admin/TemporadaLigaAdmin'));
 
 function RouteFallback() {
   return (
@@ -70,6 +70,13 @@ function PublicLayout() {
   );
 }
 
+// Ruta antigua del panel (2.2.0) → su sitio en la estructura 2.3.0,
+// conservando la query (p. ej. ?edit=<id>).
+function LegacyAdminRedirect({ legacyPath }) {
+  const location = useLocation();
+  return <Navigate to={legacyRedirectTarget(legacyPath, location.search)} replace />;
+}
+
 export default function App() {
   const { theme, isAuthModalOpen, authModalView, closeAuth, handleAuthSuccess } = useApp();
 
@@ -99,17 +106,23 @@ export default function App() {
             }
           >
             <Route index element={<Dashboard />} />
-            <Route path="partidos" element={<MatchesAdmin />} />
-            <Route path="partidos-grupo" element={<GroupMatchesAdmin />} />
-            <Route path="noticias" element={<NewsAdmin />} />
-            <Route path="jugadores" element={<PlayersAdmin />} />
-            <Route path="temporadas" element={<SeasonsAdmin />} />
-            <Route path="competiciones" element={<CompetitionsAdmin />} />
-            <Route path="estadisticas" element={<StatsAdmin />} />
-            <Route path="usuarios" element={<UsersAdmin />} />
-            <Route path="sincronizacion" element={<SyncAdmin />} />
-            <Route path="correos" element={<EmailsAdmin />} />
+            <Route path="partido" element={<PartidoAdmin />} />
             <Route path="instagram" element={<InstagramAdmin />} />
+            <Route path="mas" element={<MasAdmin />} />
+            <Route path="mas/jugadores" element={<PlayersAdmin />} />
+            <Route path="mas/noticias" element={<NewsAdmin />} />
+            <Route path="mas/configuracion" element={<ConfiguracionAdmin />} />
+            <Route path="mas/configuracion/temporada-y-liga" element={<TemporadaLigaAdmin />} />
+            <Route path="mas/configuracion/usuarios" element={<UsersAdmin />} />
+            <Route path="mas/configuracion/correos" element={<EmailsAdmin />} />
+            <Route path="mas/configuracion/sincronizacion" element={<SyncAdmin />} />
+            {Object.keys(LEGACY_REDIRECTS).map((legacyPath) => (
+              <Route
+                key={legacyPath}
+                path={legacyPath}
+                element={<LegacyAdminRedirect legacyPath={legacyPath} />}
+              />
+            ))}
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

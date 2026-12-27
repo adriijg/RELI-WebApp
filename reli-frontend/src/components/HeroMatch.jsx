@@ -183,7 +183,7 @@ export default function HeroMatch() {
             {isAdmin && nextMatch?.id != null && /^\d+$/.test(String(nextMatch.id)) && (
               <button
                 type="button"
-                onClick={() => navigate(`/admin/partidos?edit=${nextMatch.id}`)}
+                onClick={() => navigate(`/admin/partido?edit=${nextMatch.id}`)}
                 className="mt-2 w-full max-w-xs rounded-full border border-re-dorado/50 py-2.5 text-[10px] font-black uppercase tracking-widest text-re-dorado transition hover:bg-re-dorado hover:text-white"
               >
                 ✎ Editar en admin

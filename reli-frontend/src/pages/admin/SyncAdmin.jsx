@@ -127,7 +127,7 @@ export default function SyncAdmin() {
         {!configured && selected && (
           <p className="mt-3 text-xs font-bold text-orange-500">
             Esta competición no tiene configurados los identificadores FFM (competición, grupo, temporada). Ponlos en
-            Competiciones para poder sincronizar.
+            Más → Configuración → Temporada y liga para poder sincronizar.
           </p>
         )}
 
