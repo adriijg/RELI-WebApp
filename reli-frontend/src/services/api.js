@@ -231,7 +231,7 @@ export const getUsers = (params) => apiFetch('/users', { params });
 export const updateUser = (id, body) => apiFetch(`/users/${id}`, { method: 'PUT', body });
 export const deleteUser = (id) => apiFetch(`/users/${id}`, { method: 'DELETE' });
 
-/* ---------- Instagram automatizado (registro, interruptor y prueba dry-run) ---------- */
+/* ---------- Instagram (registro, interruptor, dry-run y publicar) ---------- */
 export const getInstagramStatus = () => apiFetch('/admin/instagram/status');
 export const setInstagramEnabled = (enabled) =>
   apiFetch('/admin/instagram/enabled', { method: 'PUT', body: { enabled } });
@@ -254,6 +254,33 @@ export async function dryRunInstagramStory({ blob, type, title, matchId, seasonI
     const token = getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
     const response = await fetch(new URL(`${API_URL}/admin/instagram/publications/dry-run`, window.location.origin), {
+        method: 'POST',
+        headers,
+        body: form,
+    });
+    return handleResponse(response);
+}
+
+/**
+ * Publica la historia de verdad en @reallisiados. El backend sube el JPEG
+ * a Supabase, crea el contenedor en Meta, espera a que esté listo y llama
+ * a media_publish. Si la misma historia ya se publicó responde 409 salvo
+ * force=true (segunda confirmación en el panel).
+ */
+export async function publishInstagramStory({ blob, type, title, matchId, seasonId, jornada, dedupeKey, force = false }) {
+    const form = new FormData();
+    form.append('file', blob, `reli-${type.toLowerCase()}.jpg`);
+    form.append('type', type);
+    if (title) form.append('title', title);
+    if (matchId != null) form.append('matchId', String(matchId));
+    if (seasonId != null) form.append('seasonId', String(seasonId));
+    if (jornada != null) form.append('jornada', String(jornada));
+    if (dedupeKey) form.append('dedupeKey', dedupeKey);
+    form.append('force', String(Boolean(force)));
+    const headers = { Accept: 'application/json' };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(new URL(`${API_URL}/admin/instagram/publications/publish`, window.location.origin), {
         method: 'POST',
         headers,
         body: form,

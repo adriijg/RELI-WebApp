@@ -17,11 +17,10 @@ import lombok.Setter;
 /**
  * Registro de publicaciones de Instagram generadas desde la web.
  *
- * Fase 1: solo se registran vistas previas generadas en el panel admin
- * (estado PREVIEW). Nada se publica todavía; el registro existe para que
- * las fases 2 y 3 (disparadores del scraping y publicación automática)
- * puedan deduplicar por {@code dedupeKey} y no publicar dos veces la
- * misma historia.
+ * Se registran vistas previas (PREVIEW), pruebas dry-run (DRY_RUN) y
+ * publicaciones reales (PUBLISHED) del panel admin. El registro permite
+ * deduplicar por {@code dedupeKey} para no publicar dos veces la misma
+ * historia, también cuando lleguen los disparadores del scraping.
  */
 @Entity
 @Table(name = "instagram_publications",
@@ -76,6 +75,10 @@ public class InstagramPublication extends BaseEntity {
     /** Último estado del contenedor según Meta: IN_PROGRESS, FINISHED, ERROR... */
     @Column(length = 32)
     private String containerStatus;
+
+    /** Identificador del medio publicado que devuelve Meta al publicar. */
+    @Column(length = 64)
+    private String mediaId;
 
     private LocalDateTime publishedAt;
 }

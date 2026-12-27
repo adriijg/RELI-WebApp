@@ -12,12 +12,38 @@ la **2.0.0** (2026-12-27) se usa versionado semántico simple:
   actual de la web. El rediseño de UI que Adrián planea para el próximo
   verano (limpieza y nueva identidad visual) será la **`3.0.0`**.
 - **Número del medio (menor) — implementaciones:** funcionalidades
-  nuevas, p. ej. `2.1.0` para el sistema de publicaciones de Instagram.
+  nuevas, p. ej. `2.1.0` para publicar historias de Instagram.
 - **Número de la derecha (parche) — bug fixes:** correcciones, p. ej.
   `2.0.1`, `2.0.2`…
 
 El historial anterior a la 2.0.0 se conserva tal cual, con su numeración
 por fecha.
+
+---
+
+## [2.1.0] — 2026-12-27
+
+### 📸 Publicar historias de verdad desde el panel
+- **Botón «Publicar historia»** en cada historia real del panel admin →
+  Instagram, junto al de la prueba dry-run. Pide confirmación («Se
+  publicará ahora en @reallisiados y será visible 24 horas») y hace el
+  flujo completo: JPEG → Supabase (`images/instagram/`) → contenedor de
+  historia en Meta → espera a `FINISHED` → `media_publish`. Queda
+  registrado en `instagram_publications` como `PUBLISHED` con fecha,
+  contenedor, identificador del medio publicado y URL de la imagen.
+- **Anti-doble-publicación:** si la misma historia (tipo + partido o
+  jornada) ya se publicó, el backend responde 409 sin llamar a Meta y el
+  panel pregunta expresamente si se quiere publicar otra vez
+  (`force=true`).
+- Si Meta deja el contenedor en error, no se publica nada y el intento
+  queda registrado como `FAILED`.
+- Es publicación **manual**: los disparadores automáticos junto al
+  scraping siguen sin montar y el interruptor de automatización sigue
+  apagado por defecto. `INSTAGRAM_DRY_RUN=true` protege esa
+  automatización futura, no el botón manual con confirmación.
+- **Pendiente de verificar:** la primera publicación real pulsando el
+  botón tras desplegar (la cadena hasta el contenedor `FINISHED` ya se
+  verificó en producción con el dry-run el 2026-12-27).
 
 ---
 

@@ -14,6 +14,7 @@ import {
   getQuintetTally,
   getStandings,
   dryRunInstagramStory,
+  publishInstagramStory,
   registerInstagramPreview,
   setInstagramEnabled,
   toPage,
@@ -33,7 +34,7 @@ import {
 } from '../../instagram/storyData';
 import { downloadStory, drawStory, loadStoryFonts, storyToJpegBlob } from '../../instagram/storyRenderer';
 
-function StoryCard({ story, meta, crest, fontsReady, onRegister, registering, onDryRun, dryRunning, dryRunResult }) {
+function StoryCard({ story, meta, crest, fontsReady, onRegister, registering, onDryRun, dryRunning, dryRunResult, onPublish, publishing, publishResult }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -92,6 +93,14 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering, on
               </button>
               <button
                 type="button"
+                disabled={publishing || dryRunning || story.isExample}
+                onClick={() => onPublish(canvasRef.current, story)}
+                className="px-4 py-2.5 rounded-xl bg-amber-500 text-black text-[11px] font-black uppercase tracking-widest hover:brightness-110 transition disabled:opacity-50"
+              >
+                {publishing ? 'Publicando…' : 'Publicar historia'}
+              </button>
+              <button
+                type="button"
                 disabled={registering || story.isExample}
                 onClick={() => onRegister(story)}
                 className="px-4 py-2.5 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest hover:bg-muted/10 transition disabled:opacity-50"
@@ -118,6 +127,26 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering, on
                   </p>
                 )}
                 <p className="mt-1">No se ha publicado nada en Instagram.</p>
+              </div>
+            )}
+            {publishResult && (
+              <div className={`rounded-xl border px-3 py-2 text-xs font-bold break-words ${
+                publishResult.ok
+                  ? 'border-amber-500/50 bg-amber-500/10'
+                  : 'border-re-rojo/40 bg-re-rojo/10'
+              }`}>
+                <p>{publishResult.message}</p>
+                {publishResult.imageUrl && (
+                  <p className="mt-1">
+                    Imagen en Supabase:{' '}
+                    <a href={publishResult.imageUrl} target="_blank" rel="noreferrer" className="underline">
+                      ver JPEG
+                    </a>
+                  </p>
+                )}
+                {publishResult.ok && (
+                  <p className="mt-1">Ya está en @reallisiados: visible durante 24 horas.</p>
+                )}
               </div>
             )}
           </div>
@@ -161,6 +190,10 @@ export default function InstagramAdmin() {
   const [registering, setRegistering] = useState(false);
   const [dryRunningType, setDryRunningType] = useState('');
   const [dryRunResults, setDryRunResults] = useState({});
+  const [publishingType, setPublishingType] = useState('');
+  const [publishResults, setPublishResults] = useState({});
+  // Confirmación antes de publicar: { canvas, story, force } o null.
+  const [publishConfirm, setPublishConfirm] = useState(null);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
@@ -357,13 +390,60 @@ export default function InstagramAdmin() {
     }
   };
 
+  const handlePublishClick = (canvas, story) => {
+    if (story.isExample) return; // un ejemplo nunca se registra ni se publica
+    setPublishConfirm({ canvas, story, force: false });
+  };
+
+  const handlePublishConfirmed = async () => {
+    if (!publishConfirm) return;
+    const { canvas, story, force } = publishConfirm;
+    setPublishConfirm(null);
+    setPublishingType(story.type);
+    setPublishResults((prev) => ({ ...prev, [story.type]: null }));
+    try {
+      const blob = await storyToJpegBlob(canvas, 0.92);
+      const result = await publishInstagramStory({
+        blob,
+        type: story.type,
+        title: story.title,
+        matchId: story.matchId ?? null,
+        seasonId: story.seasonId ?? currentSeason?.id ?? null,
+        jornada: story.jornada ?? null,
+        dedupeKey: story.dedupeKey ?? null,
+        force,
+      });
+      setPublishResults((prev) => ({
+        ...prev,
+        [story.type]: {
+          ok: true,
+          message: result.message || 'Historia publicada en @reallisiados.',
+          imageUrl: result.imageUrl,
+        },
+      }));
+      loadStatus();
+    } catch (err) {
+      if (err?.status === 409 && !force) {
+        // Ya publicada: segunda confirmación expresa para repetir.
+        setPublishConfirm({ canvas, story, force: true });
+      } else {
+        setPublishResults((prev) => ({
+          ...prev,
+          [story.type]: { ok: false, message: err?.message || 'No se pudo publicar la historia' },
+        }));
+      }
+    } finally {
+      setPublishingType('');
+    }
+  };
+
   if (loading) return <LoadingState label="Cargando historias…" />;
 
   return (
     <div>
       <PageHeader
         title="Instagram"
-        subtitle="Las seis historias de la plantilla B con datos reales de la web. La prueba dry-run crea el contenedor en Meta y se para antes de publicar: nada sale en Instagram todavía."
+        subtitle="Las seis historias de la plantilla B con datos reales de la web. La prueba dry-run se para antes de publicar; el botón «Publicar historia» la saca de verdad en @reallisiados, con confirmación."
       />
 
       {error && (
@@ -374,8 +454,10 @@ export default function InstagramAdmin() {
         <div>
           <h2 className="font-black uppercase tracking-tight">Automatización</h2>
           <p className="text-sm text-muted-foreground font-medium mt-1 max-w-xl">
-            Interruptor general, apagado por defecto. Aunque lo enciendas, en esta fase
-            no se publica ni se programa nada: solo queda guardada tu elección.
+            Interruptor general, apagado por defecto. Los disparadores automáticos
+            junto al scraping todavía no están montados: aunque lo enciendas no se
+            publica nada solo. Publicar a mano con el botón de cada historia sí
+            funciona, con confirmación.
           </p>
           {statusError && <p className="text-sm font-bold text-re-rojo mt-2">{statusError}</p>}
           {notice && <p className="text-sm font-bold mt-2">{notice}</p>}
@@ -391,7 +473,7 @@ export default function InstagramAdmin() {
               : 'border border-card-border hover:bg-muted/10'
           }`}
         >
-          {status?.enabled ? 'Activada (sin publicar aún)' : 'Desactivada'}
+          {status?.enabled ? 'Activada (sin disparadores aún)' : 'Desactivada'}
         </button>
       </section>
 
@@ -479,6 +561,9 @@ export default function InstagramAdmin() {
             onDryRun={handleDryRun}
             dryRunning={dryRunningType === story?.type}
             dryRunResult={story ? dryRunResults[story.type] : null}
+            onPublish={handlePublishClick}
+            publishing={publishingType === story?.type}
+            publishResult={story ? publishResults[story.type] : null}
           />
         ))}
       </section>
@@ -502,10 +587,47 @@ export default function InstagramAdmin() {
         ) : (
           <EmptyState
             title="Sin registros todavía"
-            message="Cuando registres una vista previa aparecerá aquí. En las siguientes fases este registro evitará publicar dos veces la misma historia."
+            message="Cuando registres una vista previa o publiques una historia aparecerá aquí. Este registro evita publicar dos veces la misma historia sin confirmarlo."
           />
         )}
       </section>
+
+      {publishConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirmar publicación en Instagram"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-card-border bg-card-bg p-5 shadow-2xl">
+            <h2 className="font-black uppercase tracking-tight text-lg">
+              {publishConfirm.force ? '¿Publicarla otra vez?' : 'Publicar historia'}
+            </h2>
+            <p className="mt-2 text-sm font-medium text-muted-foreground">
+              {publishConfirm.force
+                ? 'Esta historia ya se publicó en @reallisiados. Si confirmas, saldrá otra vez y estará visible 24 horas más.'
+                : 'Se publicará ahora en @reallisiados y será visible 24 horas.'}
+            </p>
+            <p className="mt-3 text-sm font-bold break-words">{publishConfirm.story.title}</p>
+            <div className="mt-5 flex flex-wrap gap-2 justify-end">
+              <button
+                type="button"
+                onClick={() => setPublishConfirm(null)}
+                className="px-4 py-2.5 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest hover:bg-muted/10 transition"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={handlePublishConfirmed}
+                className="px-4 py-2.5 rounded-xl bg-amber-500 text-black text-[11px] font-black uppercase tracking-widest hover:brightness-110 transition"
+              >
+                {publishConfirm.force ? 'Sí, publicar otra vez' : 'Publicar ahora'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

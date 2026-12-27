@@ -72,10 +72,9 @@ class InstagramDryRunServiceTest {
         InstagramPublication last = saved.get(saved.size() - 1);
         assertEquals(InstagramPublication.Status.DRY_RUN, last.getStatus());
         assertNull(last.getPublishedAt(), "sin fecha de publicación: no ha salido nada");
-        // El cliente de Meta ni siquiera tiene método de publicación.
-        assertTrue(java.util.Arrays.stream(MetaInstagramClient.class.getDeclaredMethods())
-                        .noneMatch(method -> method.getName().toLowerCase().contains("publish")),
-                "MetaInstagramClient no debe poder publicar");
+        // El dry-run nunca llama al paso que publica, aunque el cliente
+        // ya lo tenga para el botón manual de publicar.
+        verify(meta, never()).publishStoryContainer(any());
     }
 
     @Test

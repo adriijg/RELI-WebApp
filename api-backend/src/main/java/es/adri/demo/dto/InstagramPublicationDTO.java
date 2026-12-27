@@ -22,6 +22,7 @@ public class InstagramPublicationDTO {
     private String imageUrl;
     private String containerId;
     private String containerStatus;
+    private String mediaId;
     private LocalDateTime createdAt;
     private LocalDateTime publishedAt;
 
@@ -38,6 +39,7 @@ public class InstagramPublicationDTO {
                 publication.getImageUrl(),
                 publication.getContainerId(),
                 publication.getContainerStatus(),
+                publication.getMediaId(),
                 publication.getCreatedAt(),
                 publication.getPublishedAt());
     }

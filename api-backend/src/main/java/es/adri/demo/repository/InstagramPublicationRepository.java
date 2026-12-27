@@ -9,5 +9,9 @@ public interface InstagramPublicationRepository extends JpaRepository<InstagramP
 
     Optional<InstagramPublication> findByDedupeKey(String dedupeKey);
 
+    /** Anti-doble-publicación: ¿ya salió esta historia (mismo prefijo)? */
+    boolean existsByDedupeKeyStartingWithAndStatus(String dedupeKeyPrefix,
+                                                  InstagramPublication.Status status);
+
     List<InstagramPublication> findTop50ByOrderByCreatedAtDesc();
 }

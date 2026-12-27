@@ -6,16 +6,16 @@ generar nada a mano. Las historias salen de una plantilla madre y de los
 datos reales que ya viven en la web y en el scraping de la federación (FFM).
 
 **Estado a 2026-12-27:** fase 1 desplegada en producción y verificada tras
-el CD del NAS. PR #10 fusionado (`cfe1e7e`) y arreglo de la tarjeta
-derrota/empate PR #12 fusionado (`07b891a`). El interruptor de
-automatización sigue **apagado por defecto** y todavía **no se publica
-nada** en Instagram. La cuenta del club ya es profesional, está conectada
-a la app Meta «RELI-WebApp» (caso de uso de Instagram, inicio de sesión
+el CD del NAS. El interruptor de automatización sigue **apagado por
+defecto** y los disparadores automáticos junto al scraping todavía no
+están montados. La cuenta del club ya es profesional, está conectada a la
+app Meta «RELI-WebApp» (caso de uso de Instagram, inicio de sesión
 unificado) y el token de usuario del sistema —sin caducidad— vive solo en
 el `.env` del NAS; verificado contra la API que @reallisiados responde.
 La prueba dry-run (abajo) está fusionada, desplegada y **verificada en
 producción el 2026-12-27 a las 18:36 CET**: contenedor de historia en
-Meta `FINISHED` sin publicar nada.
+Meta `FINISHED` sin publicar nada. El botón manual de publicar historia
+de verdad llega con la **2.1.0** (en rama/PR, pendiente de su sí).
 
 ## Plantilla elegida
 
@@ -93,9 +93,10 @@ El flujo, en lenguaje normal:
    (`POST /{ig-user-id}/media`, `media_type=STORIES`, Graph v27, token
    solo desde el entorno) y consulta su estado hasta `FINISHED`, `ERROR`
    o timeout acotado.
-4. **Ahí se para.** Nunca se llama al paso que publica —el cliente de Meta
-   ni siquiera tiene ese método—, aunque `INSTAGRAM_DRY_RUN` sea false. El
-   contenedor caduca solo a las 24 horas y en Instagram no aparece nada.
+4. **Ahí se para.** El servicio dry-run nunca llama al paso que publica,
+   aunque `INSTAGRAM_DRY_RUN` sea false. El contenedor caduca solo a las
+   24 horas y en Instagram no aparece nada. Verificado en producción el
+   2026-12-27 18:36 con la historia «Hoy jugamos» de la J11.
 5. El intento queda registrado en `instagram_publications` con estado
    `DRY_RUN` (o `FAILED`), URL de la imagen, ID y estado del contenedor,
    sin fecha de publicación.
@@ -118,9 +119,40 @@ En escritorio la vista previa del panel ya no ocupa todo el ancho de la
 tarjeta: altura limitada y ancho 9:16, para no tener que bajar media
 pantalla por historia. En móvil se mantiene como estaba.
 
+## Publicar una historia de verdad (2.1.0, manual)
+
+Botón **«Publicar historia»** en cada historia real del panel admin →
+Instagram, junto al de la prueba dry-run. Cómo funciona:
+
+1. El panel pide confirmación expresa: «Se publicará ahora en
+   @reallisiados y será visible 24 horas». Sin ese sí no se envía nada.
+2. Mismo flujo que el dry-run (JPEG → Supabase `images/instagram/` →
+   contenedor en Meta → espera a `FINISHED`) y, solo si el contenedor
+   está listo, el backend llama a
+   `POST /{ig-user-id}/media_publish` con el `creation_id`. Si Meta deja
+   el contenedor en error, no se publica nada y el intento queda
+   registrado como `FAILED`.
+3. El registro queda en `instagram_publications` como `PUBLISHED`, con
+   fecha de publicación, contenedor, identificador del medio publicado
+   (`media_id`) y URL de la imagen.
+4. **Anti-doble-publicación:** si la misma historia (misma clave, p. ej.
+   `HOY_JUGAMOS:match:16`) ya consta como `PUBLISHED`, el backend
+   responde **409** sin subir nada ni llamar a Meta. El panel pregunta
+   «¿Publicarla otra vez?» y solo repite si el admin lo confirma
+   (`force=true`).
+5. Endpoint: `POST /api/admin/instagram/publications/publish`, solo rol
+   ADMIN. Sin token/ID en el entorno responde 503 y no sube nada.
+
+Es publicación **manual**, historia a historia. `INSTAGRAM_DRY_RUN=true`
+en el `.env` protege la automatización futura (disparadores del
+scraping), que sigue sin montar y con el interruptor apagado por
+defecto; no bloquea este botón, porque detrás hay un admin confirmando
+en pantalla. La primera publicación real queda pendiente de verificar
+pulsando el botón tras desplegar la 2.1.0.
+
 ## Siguientes pasos (en orden)
 
-### 1. Probar el dry-run en producción ✅
+### 1. Dry-run verificado ✅ y primera publicación real
 
 - ✅ PR #16 fusionado y desplegado en el NAS el 2026-12-27; backend
   recreado con el token cargado del `.env`.
@@ -134,6 +166,8 @@ pantalla por historia. En móvil se mantiene como estaba.
   producción: canvas → JPEG → backend en el NAS → Supabase
   (`images/instagram/`) → contenedor de historia en Meta `FINISHED`,
   sin publicar.
+- ⏳ Botón «Publicar historia» (2.1.0) en rama/PR: falta que Adrián lo
+  apruebe, se despliegue y pulse la primera publicación real.
 - `FFM_DEVICE_ID` ya está en el `.env` del NAS desde el 2026-12-26/27 y el
   scraping quedó restablecido; queda la confirmación automática del lunes.
 
@@ -142,7 +176,7 @@ pantalla por historia. En móvil se mantiene como estaba.
 Pendiente del sí de Adrián: primera publicación real y disparadores
 automáticos del scraping, con el interruptor apagado hasta entonces.
 El sistema de publicaciones (feed), además de historias, queda como
-futura `2.1.0`.
+futura `2.2.0`.
 
 - El scraping FFM importa partidos y horarios → se programan prepartido y
   «hoy jugamos».

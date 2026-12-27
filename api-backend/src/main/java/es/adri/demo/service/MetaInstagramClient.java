@@ -26,9 +26,10 @@ import tools.jackson.databind.ObjectMapper;
  * en logs. Meta no acepta que le subamos el archivo de la imagen: se le
  * pasa una URL pública y son sus servidores quienes la descargan.
  *
- * <p>Este cliente solo crea contenedores de historia y consulta su estado.
- * No tiene ningún método de publicación: la prueba dry-run se para antes
- * del paso que publica, por construcción.
+ * <p>La prueba dry-run usa solo crear contenedor y consultar su estado, y
+ * se para antes del paso que publica. Publicar de verdad es un método
+ * aparte ({@link #publishStoryContainer}) que solo llama el botón manual
+ * del panel admin tras la confirmación del admin.
  */
 @Service
 public class MetaInstagramClient {
@@ -91,6 +92,30 @@ public class MetaInstagramClient {
                     "Meta no devolvió el identificador del contenedor de historia");
         }
         return containerId;
+    }
+
+    /**
+     * Publica el contenedor de historia ya listo (FINISHED) y devuelve el
+     * identificador del medio publicado. Es el paso que hace visible la
+     * historia en @reallisiados durante 24 horas.
+     */
+    public String publishStoryContainer(String containerId) {
+        requireConfigured();
+        String body = "creation_id=" + URLEncoder.encode(containerId, StandardCharsets.UTF_8);
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create(graphBaseUrl + "/" + userId + "/media_publish"))
+                .timeout(Duration.ofSeconds(30))
+                .header("Authorization", "Bearer " + accessToken)
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        JsonNode json = send(request, "publicar la historia");
+        String mediaId = json.path("id").asText("");
+        if (mediaId.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "Meta no devolvió el identificador de la historia publicada");
+        }
+        return mediaId;
     }
 
     /** Estado del contenedor: IN_PROGRESS, FINISHED, ERROR o EXPIRED. */
