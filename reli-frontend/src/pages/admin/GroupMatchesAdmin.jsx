@@ -86,7 +86,7 @@ const fields = [
   },
 ];
 
-export default function GroupMatchesAdmin() {
+export default function GroupMatchesAdmin({ embedded = false }) {
   const { seasons, currentSeason } = useSeasons();
   const [competitions, setCompetitions] = useState([]);
   const [selectedSeasonId, setSelectedSeasonId] = useState('');
@@ -212,7 +212,7 @@ export default function GroupMatchesAdmin() {
 
   return (
     <div>
-      <PageHeader
+      <PageHeader compact={embedded}
         title="Partidos de grupo"
         subtitle="Resultados de los demás rivales para completar la clasificación de la liguilla."
         action={
