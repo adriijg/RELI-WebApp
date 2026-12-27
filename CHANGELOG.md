@@ -46,11 +46,34 @@ por fecha.
 - **Rutas antiguas redirigidas** a su nuevo sitio conservando la query
   (p. ej. `/admin/partidos?edit=<id>` → `/admin/partido?edit=<id>`),
   para no romper enlaces guardados.
-- El arreglo **2.2.1** anti-retroactivos va en el PR #23, separado de
-  este rediseño. El sistema de publicaciones (feed) pasa a futura
+- Incluye el arreglo **2.2.1** anti-retroactivos (PR #23, fusionado
+  justo antes). El sistema de publicaciones (feed) pasa a futura
   `2.4.0`.
 - Pendiente de verificar en producción: uso real desde el móvil tras
   un partido (sincronizar, meter resultado y publicar una historia).
+
+---
+
+## [2.2.1] — 2026-12-27
+
+### 🐛 Automatización Instagram: nada de historias de partidos pasados
+- Borde detectado al encender la automatización en modo prueba el
+  2026-12-27 a las 20:45: el primer disparo generó «Nuevo horario» de
+  un partido ya jugado ese día (J11, 16:00) porque no existía registro
+  previo de ese horario. Quedó en dry-run, inofensivo, pero no debe
+  pasar ni reutilizarse.
+- **Nuevo horario/horario actualizado, previa y hoy jugamos solo actúan
+  para partidos futuros:** un horario de un partido ya jugado o en
+  curso no genera historia.
+- **Un registro dry-run solo pasa a publicación real si sigue
+  vigente** (partido aún futuro, o resultado/clasificación/quinteto de
+  la jornada vigente dentro de su ventana). Si está caducado se marca
+  `DISCARDED` en la siguiente evaluación y nunca se publica; en
+  particular, el dry-run de nuevo horario de la J11 del 2026-12-27
+  queda descartado e inofensivo tras desplegar este arreglo.
+- Tests de regresión: horario de partido pasado/en curso no dispara,
+  dry-run caducado y el caso J11 se descartan sin publicar, y un
+  dry-run vigente sí se reutiliza al desactivar el modo prueba.
 
 ---
 
