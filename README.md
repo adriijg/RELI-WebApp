@@ -6,7 +6,7 @@
 
   **Plataforma integral de gestión deportiva, estadísticas avanzadas, actas federativas y comunidad para el club Real Lisiados Fútbol Sala.**
 
-  [![Version](https://img.shields.io/badge/version-v2.0.0-E21D2C.svg?style=for-the-badge)](CHANGELOG.md)
+  [![Version](https://img.shields.io/badge/version-v2.1.0-E21D2C.svg?style=for-the-badge)](CHANGELOG.md)
   [![Build Status](https://img.shields.io/badge/build-passing-brightgreen.svg?style=for-the-badge)](https://github.com/tu-usuario/RELI-WebApp/actions)
   [![Coverage](https://img.shields.io/badge/tests-64%2F64%20passed-success.svg?style=for-the-badge)](api-backend/src/test)
   [![License](https://img.shields.io/badge/license-All%20Rights%20Reserved-red.svg?style=for-the-badge)](#-licencia-y-derechos-de-autor)
@@ -58,10 +58,11 @@ semántico simple**:
 * **Número de la derecha (parche) — bug fixes:** correcciones, p. ej.
   `2.0.1`, `2.0.2`…
 
-### 📌 Versión Actual: `v2.0.0` (27 de Diciembre de 2026)
+### 📌 Versión Actual: `v2.1.0` (27 de Diciembre de 2026)
 
 | Versión | Fecha | Estado | Hitos Clave |
 | :--- | :--- | :--- | :--- |
+| **`v2.1.0`** | 27/12/2026 | **Pendiente de desplegar** | Publicar historias de Instagram de verdad desde el panel admin, con confirmación y anti-doble-publicación (409 + repetir expreso). Automatización por disparadores todavía sin montar. |
 | **`v2.0.0`** | 27/12/2026 | **Producción** | Salto a versionado semántico. Automatización de Instagram: app de Meta creada, @reallisiados conectado con token verificado y prueba dry-run desplegada en el panel admin (crea el contenedor en Meta sin publicar; pendiente confirmar la llamada real reintentando el botón). Scraping automático ligero por jornada, correos fiables con alertas al admin y vista previa de historias acotada en escritorio. |
 | **`v1.12.27`** | 27/12/2026 | Desplegado | Última versión del esquema por fecha: scraping automático ligero, correos fiables y prueba dry-run de Instagram. |
 | **`v1.12.13`** | 13/12/2026 | Desplegado | Corrección de nombres en el ranking del quinteto ideal del año (el backend devuelve nombre/apodo/posición; antes salía el ID de jugadores no convocados esa jornada) y aviso en logs si el envío de correos está desactivado. |

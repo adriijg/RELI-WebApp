@@ -16,8 +16,10 @@ import org.springframework.web.server.ResponseStatusException;
  * <p>Flujo completo menos el último paso: el JPEG se sube a Supabase
  * Storage (Meta descarga la imagen desde una URL pública, no acepta la
  * subida directa del archivo), se crea el contenedor de historia en Meta
- * y se espera a que Meta lo deje listo (FINISHED). Ahí se para: nunca se
- * llama al paso que publica, aunque {@code INSTAGRAM_DRY_RUN} sea false.
+ * y se espera a que Meta lo deje listo (FINISHED). Ahí se para: este
+ * servicio nunca llama al paso que publica, aunque
+ * {@code INSTAGRAM_DRY_RUN} sea false. Publicar de verdad es el botón
+ * manual aparte ({@link InstagramPublishService}).
  * El contenedor caduca solo a las 24 horas y en Instagram no aparece nada.
  */
 @Service
