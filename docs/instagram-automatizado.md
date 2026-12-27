@@ -6,9 +6,9 @@ generar nada a mano. Las historias salen de una plantilla madre y de los
 datos reales que ya viven en la web y en el scraping de la federación (FFM).
 
 **Estado a 2026-12-27:** fase 1 desplegada en producción y verificada tras
-el CD del NAS. El interruptor de automatización sigue **apagado por
-defecto** y los disparadores automáticos junto al scraping todavía no
-están montados. La cuenta del club ya es profesional, está conectada a la
+el CD del NAS. La automatización por disparadores (**2.2.0**) está
+montada en rama/PR, pendiente de fusionar y desplegar; nace **apagada y
+en modo prueba**, así que desplegarla no publica nada solo. La cuenta del club ya es profesional, está conectada a la
 app Meta «RELI-WebApp» (caso de uso de Instagram, inicio de sesión
 unificado) y el token de usuario del sistema —sin caducidad— vive solo en
 el `.env` del NAS; verificado contra la API que @reallisiados responde.
@@ -26,6 +26,7 @@ Dirección B «cartel brutalista»: bloques rojo/negro con dorado de la corona,
 tipografía condensada enorme, cortes diagonales y marcador gigante. Familia
 completa aprobada:
 
+- Nuevo horario (al publicarse la hora/pabellón; horario actualizado si cambia)
 - Prepartido (24 h antes)
 - Hoy jugamos (2 h antes, con franja de peligro y sello de urgencia)
 - Resultado victoria
@@ -155,6 +156,80 @@ tras desplegar la 2.1.0, Adrián pulsó «Publicar historia» en el panel
 admin y confirmó «funciona!!»; primera historia real publicada desde
 la web en @reallisiados.
 
+## Automatización con el scraping (2.2.0)
+
+Definición cerrada con Adrián el 2026-12-27. En lenguaje normal:
+
+- **Nuevo horario:** cuando el scraping publique por primera vez la hora
+  y el pabellón del próximo partido, historia con día, hora y pabellón.
+  Si la federación lo cambia después, sale otra de **horario
+  actualizado** (la clave de deduplicación incluye fecha/hora y
+  pabellón, así que un cambio es una historia nueva y el mismo horario
+  no se repite).
+- **Previa:** 24 horas antes del partido con horario confirmado.
+- **Hoy jugamos:** 2 horas antes.
+- **Resultado:** en cuanto el scraping detecte el marcador final, con
+  goleadores si ya están en las estadísticas. **Excepción expresa de
+  Adrián: si mete el resultado a mano en la web, no se sube automática;
+  la sube él con el botón.** Al guardar un resultado desde el panel, el
+  partido queda marcado (`matches.result_entered_manually`) y el disparo
+  automático de ese partido queda suprimido para siempre, aunque luego
+  el scraping traiga el mismo resultado. Su sincronización manual de los
+  domingos sigue contando como scraping: los datos vienen de la
+  federación, no tecleados.
+- **Clasificación:** tras la pasada del lunes, solo con la jornada
+  completa (nuestro partido y todos los neutros con resultado); margen
+  hasta el miércoles si el lunes faltaban datos.
+- **Quinteto:** viernes por la mañana (desde las 09:00), con el tally
+  de votos de la última jornada jugada.
+
+Cómo se evalúa: tras cada sincronización FFM (nuevo horario y resultado
+dependen de datos recién traídos) y cada 15 minutos
+(`InstagramAutomationScheduler`, hora Europe/Madrid) para los
+disparadores que dependen de la hora. Cada disparo comprueba
+interruptor, modo prueba y anti-duplicado antes de actuar, y registra el
+intento en `instagram_publications` con clave `AUTO:<historia>`. Si
+Adrián ya publicó esa historia a mano, la automatización la salta. Un
+intento `FAILED` se reintenta en la siguiente evaluación; un registro
+en dry-run pasa a publicación real al desactivar el modo prueba,
+reutilizando la misma fila.
+
+### Render en servidor
+
+La automatización no tiene navegador: el backend dibuja las siete
+historias 1080×1920 él solo con Java2D
+(`InstagramStoryRenderer`), replicando la plantilla B del canvas con las
+mismas fuentes (Anton y Archivo Narrow, licencia OFL) y el mismo escudo,
+reutilizados del frontend vía recursos del pom, sin duplicar binarios en el repo. Se eligió
+Java2D frente a un navegador headless porque en el NAS pesa unos pocos
+MB, no añade contenedores ni dependencias y tarda milisegundos; la
+salida es JPEG calidad 0.92, igual que la exportación del panel. El
+flujo después es el ya verificado: JPEG → Supabase `images/instagram/`
+→ contenedor en Meta → `FINISHED` → (solo sin modo prueba)
+`media_publish`.
+
+### Cómo encenderla (tras desplegar la 2.2.0)
+
+1. Aplicar la migración
+   `scripts/migrations/2026-12-27-instagram-nuevo-horario.sql` en
+   producción (constraint de tipos con `NUEVO_HORARIO` y columna de
+   resultado manual). Hibernate crea la columna, pero no actualiza
+   check constraints existentes.
+2. En el panel admin → Instagram, encender el interruptor. Como
+   `INSTAGRAM_DRY_RUN=true` sigue en el `.env`, queda en **modo
+   prueba**: genera las historias, las sube a Supabase, crea el
+   contenedor en Meta y las deja registradas en el panel, **sin
+   publicar nada**.
+3. Observar una jornada entera en modo prueba y revisar en el registro
+   del panel que cada historia salió cuando tocaba y con los datos
+   correctos.
+4. Para publicar de verdad: poner `INSTAGRAM_DRY_RUN=false` en el
+   `.env` del NAS y **recrear** el contenedor backend (un `restart` no
+   recarga el `env_file`). Desde ese momento, con el interruptor
+   encendido, las historias se publican solas. Apagar el interruptor
+   en el panel es el apagado de emergencia.
+
+
 ## Siguientes pasos (en orden)
 
 ### 1. Dry-run verificado ✅ y primera publicación real
@@ -178,30 +253,14 @@ la web en @reallisiados.
 - `FFM_DEVICE_ID` ya está en el `.env` del NAS desde el 2026-12-26/27 y el
   scraping quedó restablecido; queda la confirmación automática del lunes.
 
-### 2. Fase 2 — Disparadores automáticos junto al scraping
+### 2. Fase 2 — Disparadores automáticos junto al scraping (2.2.0)
 
-La publicación manual ya está verificada (arriba). Quedan los
-disparadores automáticos del scraping, pendientes de definición y del
-sí de Adrián, con el interruptor de automatización apagado y
-`INSTAGRAM_DRY_RUN=true` protegiéndolos hasta entonces. Horarios
-propuestos, sin confirmar: previa 24 h antes, «hoy jugamos» 2 h antes,
-quinteto el viernes por la mañana; y por decidir si la historia de
-resultado sale inmediatamente con el marcador o espera al acta con los
-goleadores. El sistema de publicaciones (feed), además de historias,
-queda como futura `2.2.0`.
-
-- El scraping FFM importa partidos y horarios → se programan prepartido y
-  «hoy jugamos».
-- El scraping importa el acta con resultado y goleadores → sale el
-  pospartido (victoria o derrota según toque).
-- Se actualiza la clasificación → historia de clasificación con próxima
-  jornada.
-- Se cierran los votos del quinteto → historia de quinteto ideal.
-- Si un dato cambia (p. ej. la hora), la historia pendiente se regenera
-  antes de publicarse.
-- El registro de la fase 1 evita publicar dos veces la misma historia
-  (deduplicación por clave) y el seguro «si faltan datos, no publica»
-  sigue aplicando.
+Montada según la definición cerrada de arriba: nuevo horario, previa
+24 h, hoy jugamos 2 h, resultado del scraping (suprimido si Adrián lo
+mete a mano), clasificación el lunes y quinteto el viernes. Pendiente:
+fusionar, desplegar, aplicar la migración y observar una jornada en
+modo prueba antes de desactivar el dry-run. El sistema de
+publicaciones (feed), además de historias, queda como futura `2.3.0`.
 
 ### 3. Fase 3 — Cuenta, almacenamiento público y publicación
 
@@ -252,7 +311,8 @@ tono en derrota, fotos del quinteto y nombre de usuario del club.
 
 ## Decisiones pendientes
 
-- Horarios exactos de publicación de cada tipo.
+- ~~Horarios exactos de publicación de cada tipo.~~ Cerrados el
+  2026-12-27 en la definición de la 2.2.0 (arriba).
 - Si «Entrada libre» es siempre o solo en casa (hoy la plantilla lo pone
   solo en casa).
 - Textos y tono en derrota/empate.

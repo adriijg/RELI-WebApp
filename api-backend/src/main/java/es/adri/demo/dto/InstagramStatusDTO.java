@@ -14,6 +14,9 @@ public class InstagramStatusDTO {
     /** Interruptor general. Apagado por defecto: nada se publica solo. */
     private boolean enabled;
 
-    /** Últimas publicaciones registradas (en fase 1, solo vistas previas). */
+    /** Modo prueba de la automatización (INSTAGRAM_DRY_RUN). */
+    private boolean dryRun;
+
+    /** Últimas publicaciones registradas (vistas previas, dry-run, reales). */
     private List<InstagramPublicationDTO> publications;
 }

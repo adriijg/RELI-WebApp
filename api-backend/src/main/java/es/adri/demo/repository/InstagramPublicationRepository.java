@@ -13,5 +13,8 @@ public interface InstagramPublicationRepository extends JpaRepository<InstagramP
     boolean existsByDedupeKeyStartingWithAndStatus(String dedupeKeyPrefix,
                                                   InstagramPublication.Status status);
 
+    boolean existsByDedupeKeyStartingWithAndStatusIn(String dedupeKeyPrefix,
+                                                     java.util.Collection<InstagramPublication.Status> statuses);
+
     List<InstagramPublication> findTop50ByOrderByCreatedAtDesc();
 }

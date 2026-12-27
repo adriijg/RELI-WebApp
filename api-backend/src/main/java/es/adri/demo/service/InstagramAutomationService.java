@@ -11,29 +11,33 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Automatización de Instagram (fase 1: registro e interruptor).
+ * Interruptor y registro de la automatización de Instagram.
  *
- * Todavía no publica ni programa nada: solo guarda el interruptor general
- * (apagado por defecto) y el registro de vistas previas generadas en el
- * panel, deduplicado por clave. Los disparadores del scraping (fase 2) y
- * la publicación automática (fase 3) se apoyarán en este registro.
+ * El interruptor nace apagado. Con él encendido, el motor
+ * ({@link InstagramAutomationEngine}) genera las historias de los
+ * disparadores; si además {@code INSTAGRAM_DRY_RUN} sigue activo, se
+ * queda en modo prueba y no publica nada.
  */
 @Service
 public class InstagramAutomationService {
 
     private final InstagramAutomationConfigRepository configRepository;
     private final InstagramPublicationRepository publicationRepository;
+    private final MetaInstagramClient metaClient;
 
     public InstagramAutomationService(InstagramAutomationConfigRepository configRepository,
-                                      InstagramPublicationRepository publicationRepository) {
+                                      InstagramPublicationRepository publicationRepository,
+                                      MetaInstagramClient metaClient) {
         this.configRepository = configRepository;
         this.publicationRepository = publicationRepository;
+        this.metaClient = metaClient;
     }
 
     @Transactional
     public InstagramStatusDTO getStatus() {
         return new InstagramStatusDTO(
                 config().isEnabled(),
+                metaClient.isDryRun(),
                 publicationRepository.findTop50ByOrderByCreatedAtDesc().stream()
                         .map(InstagramPublicationDTO::of)
                         .toList());

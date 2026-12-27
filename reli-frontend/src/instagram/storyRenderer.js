@@ -277,6 +277,22 @@ function jornadaKicker(data, suffix) {
   return parts.join(' · ') || suffix || 'Real Lisiados';
 }
 
+function drawNuevoHorario(ctx, data, crest) {
+  drawBand(ctx, {
+    kicker: jornadaKicker(data, data.home ? 'En casa' : 'Fuera'),
+    titleLines: data.scheduleUpdated ? ['Horario', 'actualizado'] : ['Nuevo', 'horario'],
+  });
+  drawCrest(ctx, crest, { y: 415 });
+  let y = drawTeamName(ctx, 'Real Lisiados', { y: 790, maxWidth: 640 });
+  drawVsBar(ctx, y + 66);
+  y = drawTeamName(ctx, data.rival, { y: y + 245, outline: true });
+  drawWhen(ctx, {
+    time: data.time,
+    dayLabel: data.dayMonth,
+    sub: [data.location, data.home ? 'Entrada libre' : null].filter(Boolean).join(' · '),
+  });
+}
+
 function drawPrepartido(ctx, data, crest) {
   drawBand(ctx, {
     kicker: jornadaKicker(data, data.home ? 'En casa' : 'Fuera'),
@@ -506,6 +522,7 @@ function drawClasificacion(ctx, data, crest) {
 }
 
 const DRAWERS = {
+  NUEVO_HORARIO: drawNuevoHorario,
   PREPARTIDO: drawPrepartido,
   HOY_JUGAMOS: drawHoyJugamos,
   VICTORIA: drawResultado,

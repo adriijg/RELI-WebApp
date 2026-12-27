@@ -5,6 +5,9 @@ COPY api-backend/mvnw .
 COPY api-backend/.mvn ./.mvn
 COPY api-backend/pom.xml .
 COPY api-backend/src ./src
+# Fuentes/escudo de historias que el pom mete como recursos desde el frontend
+COPY reli-frontend/src/instagram/storyFonts.js /reli-frontend/src/instagram/storyFonts.js
+COPY reli-frontend/src/assets/reli-badge.png /reli-frontend/src/assets/reli-badge.png
 RUN chmod +x mvnw && ./mvnw clean package -DskipTests
 
 FROM eclipse-temurin:21-jdk-alpine

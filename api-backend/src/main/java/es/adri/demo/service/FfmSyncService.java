@@ -87,6 +87,30 @@ public class FfmSyncService {
     /** Alertas al admin ante fallos del chequeo automatico (opcional en tests). */
     private AdminAlertService adminAlertService;
 
+    /** Motor de historias de Instagram (opcional en tests). Se evalúa tras
+     *  cada sincronización: nuevo horario y resultado dependen de datos
+     *  recién traídos. Con el interruptor apagado no hace nada. */
+    private InstagramAutomationEngine instagramAutomationEngine;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setInstagramAutomationEngine(InstagramAutomationEngine engine) {
+        this.instagramAutomationEngine = engine;
+    }
+
+    private void evaluateInstagramAutomation() {
+        if (instagramAutomationEngine == null) {
+            return;
+        }
+        AfterCommit.run(() -> {
+            try {
+                instagramAutomationEngine.evaluate(
+                        java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Madrid")));
+            } catch (Exception e) {
+                log.error("Automatización Instagram tras sincronización FFM: fallo", e);
+            }
+        });
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setAdminAlertService(AdminAlertService adminAlertService) {
         this.adminAlertService = adminAlertService;
@@ -194,10 +218,10 @@ public class FfmSyncService {
                     continue;
                 }
                 if (target == null) {
-                    matchService.createMatch(toRequest(competition, parsed, null));
+                    matchService.createMatchFromScraping(toRequest(competition, parsed, null));
                     created++;
                 } else if ("UPDATED".equals(action.getAction())) {
-                    matchService.updateMatch(target.getId(), toRequest(competition, parsed, target));
+                    matchService.updateMatchFromScraping(target.getId(), toRequest(competition, parsed, target));
                     updated++;
                 }
             }
@@ -213,6 +237,7 @@ public class FfmSyncService {
             result.setCreated(created);
             result.setUpdated(updated);
             result.setUnchanged((int) unchanged);
+            evaluateInstagramAutomation();
             return result;
         } catch (ResponseStatusException e) {
             throw e;
@@ -239,7 +264,9 @@ public class FfmSyncService {
         }
         FfmConfig config = configOf(competition);
         List<FfmMatch> parsed = fetchJornadaMatches(config, jornada);
-        return applyJornadaResults(competition, parsed, true);
+        FfmJornadaResultDTO result = applyJornadaResults(competition, parsed, true);
+        evaluateInstagramAutomation();
+        return result;
     }
 
     /**
@@ -270,7 +297,8 @@ public class FfmSyncService {
                     "La federación no publica nuestro partido en la jornada " + match.getJornada());
         }
         MatchRequestDTO req = toRequest(competition, ours, match);
-        matchService.updateMatch(match.getId(), req);
+        matchService.updateMatchFromScraping(match.getId(), req);
+        evaluateInstagramAutomation();
         return new FfmJornadaResultDTO(competition.getId(), competition.getName(), match.getJornada(),
                 1, true, 0, "Resultado: " + req.getOurGoals() + "-" + req.getRivalGoals());
     }
@@ -295,13 +323,13 @@ public class FfmSyncService {
                         log.info("Partido {} J{} es manual: se omite sobreescritura desde federación", target.getId(), target.getJornada());
                         continue;
                     }
-                    matchService.updateMatch(target.getId(), toRequest(competition, p, target));
+                    matchService.updateMatchFromScraping(target.getId(), toRequest(competition, p, target));
                     ourUpdated = true;
                 } else if (p.date() != null) {
                     // La jornada trae nuestro partido y aún no existe en BD
                     // (p. ej. primera vez que se chequea la siguiente jornada
                     // sin haber hecho nunca la sincronización total).
-                    matchService.createMatch(toRequest(competition, p, null));
+                    matchService.createMatchFromScraping(toRequest(competition, p, null));
                     ourUpdated = true;
                 }
             } else if (includeNeutral) {

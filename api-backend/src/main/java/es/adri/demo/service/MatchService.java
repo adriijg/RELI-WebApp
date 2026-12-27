@@ -118,21 +118,44 @@ public class MatchService {
         return new RivalInfoDTO(rival, recent, headToHead, rivalWins, draws, ourWins);
     }
 
+    /** Alta desde el panel admin: si guarda un resultado, es entrada manual. */
     @CacheEvict(value = {"homeMatches", "nextMatch", "playerSeasonStats", "competitionMatches", "standings"}, allEntries = true)
     @Transactional
     public MatchDTO createMatch(MatchRequestDTO matchRequestDTO) {
-        Match match = new Match();
-        mapRequestToEntity(matchRequestDTO, match);
-        Match saved = matchRepository.save(match);
-        matchNotificationService.notifyIfConfirmed(saved);
-        return toDto(saved);
+        return saveMatch(new Match(), matchRequestDTO, false);
     }
 
+    /** Edición desde el panel admin: si guarda un resultado, es entrada manual. */
     @CacheEvict(value = {"homeMatches", "nextMatch", "playerSeasonStats", "competitionMatches", "standings"}, allEntries = true)
     @Transactional
     public MatchDTO updateMatch(Long id, MatchRequestDTO matchRequestDTO) {
-        Match match = getMatchById(id);
+        return saveMatch(getMatchById(id), matchRequestDTO, false);
+    }
+
+    /** Alta desde el scraping FFM: el resultado, si viene, es de la federación. */
+    @CacheEvict(value = {"homeMatches", "nextMatch", "playerSeasonStats", "competitionMatches", "standings"}, allEntries = true)
+    @Transactional
+    public MatchDTO createMatchFromScraping(MatchRequestDTO matchRequestDTO) {
+        return saveMatch(new Match(), matchRequestDTO, true);
+    }
+
+    /** Actualización desde el scraping FFM (también en sincronización manual). */
+    @CacheEvict(value = {"homeMatches", "nextMatch", "playerSeasonStats", "competitionMatches", "standings"}, allEntries = true)
+    @Transactional
+    public MatchDTO updateMatchFromScraping(Long id, MatchRequestDTO matchRequestDTO) {
+        return saveMatch(getMatchById(id), matchRequestDTO, true);
+    }
+
+    private MatchDTO saveMatch(Match match, MatchRequestDTO matchRequestDTO, boolean fromScraping) {
         mapRequestToEntity(matchRequestDTO, match);
+        if (!fromScraping
+                && matchRequestDTO.getStatus() == es.adri.demo.model.MatchStatus.FINISHED
+                && matchRequestDTO.getOurGoals() != null
+                && matchRequestDTO.getRivalGoals() != null) {
+            // Resultado tecleado por Adrián: la historia automática de
+            // resultado queda suprimida para este partido, la sube él.
+            match.setResultEnteredManually(true);
+        }
         Match saved = matchRepository.save(match);
         matchNotificationService.notifyIfConfirmed(saved);
         return toDto(saved);

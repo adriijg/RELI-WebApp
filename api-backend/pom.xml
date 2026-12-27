@@ -131,6 +131,24 @@
     </dependencies>
 
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+			</resource>
+			<!-- Fuentes y escudo de las historias: se reutilizan los del panel
+			     (storyFonts.js en base64 y reli-badge.png) para el render en
+			     servidor, sin duplicar binarios en el repo. -->
+			<resource>
+				<directory>../reli-frontend/src/instagram</directory>
+				<targetPath>instagram</targetPath>
+				<includes><include>storyFonts.js</include></includes>
+			</resource>
+			<resource>
+				<directory>../reli-frontend/src/assets</directory>
+				<targetPath>instagram</targetPath>
+				<includes><include>reli-badge.png</include></includes>
+			</resource>
+		</resources>
 		<plugins>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

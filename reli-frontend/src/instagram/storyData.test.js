@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import {
   buildClasificacion,
   buildHoyJugamos,
+  buildNuevoHorario,
   buildPrepartido,
   buildQuinteto,
   buildEjemplo,
@@ -40,6 +41,33 @@ describe('buildPrepartido / buildHoyJugamos', () => {
   it('hoy jugamos calcula las horas que faltan', () => {
     const story = buildHoyJugamos(nextMatch, new Date('2027-01-11T15:10:00'));
     assert.equal(story.hoursToGo, 2);
+  });
+});
+
+describe('buildNuevoHorario', () => {
+  it('rellena día, hora, pabellón y clave con fecha y pabellón', () => {
+    const story = buildNuevoHorario(nextMatch);
+    assert.equal(story.type, 'NUEVO_HORARIO');
+    assert.equal(story.time, '17:10');
+    assert.equal(story.location, 'Pabellón Nido');
+    assert.equal(story.dedupeKey, 'NUEVO_HORARIO:match:42:2027-01-11T17:10:00|Pabellón Nido');
+    assert.equal(story.scheduleUpdated, false);
+  });
+
+  it('si el horario cambia, la clave cambia y se marca actualizado', () => {
+    const changed = buildNuevoHorario(
+      { ...nextMatch, date: '2027-01-11T19:00:00' },
+      { updated: true },
+    );
+    assert.notEqual(changed.dedupeKey, buildNuevoHorario(nextMatch).dedupeKey);
+    assert.equal(changed.scheduleUpdated, true);
+    assert.match(changed.title, /^Horario actualizado/);
+  });
+
+  it('sin hora real o sin pabellón no genera historia', () => {
+    assert.equal(buildNuevoHorario({ ...nextMatch, date: '2027-01-11T00:00:00' }), null);
+    assert.equal(buildNuevoHorario({ ...nextMatch, location: '' }), null);
+    assert.equal(buildNuevoHorario({ ...nextMatch, date: null }), null);
   });
 });
 
@@ -166,8 +194,8 @@ describe('buildEjemplo', () => {
     assert.match(story.title, /^Ejemplo ·/);
   });
 
-  it('las seis plantillas tienen ejemplo aunque no haya datos', () => {
-    for (const type of ['PREPARTIDO', 'HOY_JUGAMOS', 'VICTORIA', 'DERROTA_EMPATE', 'QUINTETO', 'CLASIFICACION']) {
+  it('las siete plantillas tienen ejemplo aunque no haya datos', () => {
+    for (const type of ['NUEVO_HORARIO', 'PREPARTIDO', 'HOY_JUGAMOS', 'VICTORIA', 'DERROTA_EMPATE', 'QUINTETO', 'CLASIFICACION']) {
       const story = buildEjemplo(type);
       assert.equal(story.type, type);
       assert.equal(story.isExample, true);

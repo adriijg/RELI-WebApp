@@ -21,6 +21,43 @@ por fecha.
 
 ---
 
+## [2.2.0] — 2026-12-27
+
+### 🤖 Automatización de historias con el scraping
+- **Disparadores automáticos** según la definición cerrada con Adrián:
+  **nuevo horario** cuando el scraping publique la hora/pabellón del
+  próximo partido (y **horario actualizado** si cambia después, la clave
+  incluye fecha y pabellón), **previa** 24 h antes, **hoy jugamos** 2 h
+  antes, **resultado** en cuanto el scraping detecte el marcador final,
+  **clasificación** tras la pasada del lunes con la jornada completa y
+  **quinteto** el viernes por la mañana. Se evalúan tras cada
+  sincronización FFM y cada 15 minutos (los que dependen de la hora).
+- **Si Adrián mete el resultado a mano, no sale automática:** la sube él
+  con el botón. El partido queda marcado
+  (`matches.result_entered_manually`) y el disparo automático de ese
+  partido queda suprimido aunque luego llegue por scraping. La
+  sincronización manual de los domingos sigue contando como scraping.
+- **Render en servidor:** el backend dibuja las siete historias
+  1080×1920 sin navegador (Java2D, mismas fuentes Anton/Archivo Narrow
+  y mismo escudo que el panel, reutilizados del panel, sin duplicar binarios), salida JPEG calidad 0.92. Plantilla nueva
+  **«Nuevo horario»** también en el panel, con descarga, dry-run y
+  publicar como las demás.
+- **Seguridad:** nace **apagada** (interruptor en el panel) y en **modo
+  prueba** (`INSTAGRAM_DRY_RUN=true`: genera, sube a Supabase, crea el
+  contenedor en Meta y registra, sin publicar). Solo publica de verdad
+  con el interruptor encendido **y** el dry-run desactivado.
+  Anti-duplicado siempre: una historia ya publicada a mano o automática
+  no se repite; un intento fallido se reintenta y un dry-run pasa a real
+  al desactivar el modo prueba reutilizando su registro.
+- **Migración:** `scripts/migrations/2026-12-27-instagram-nuevo-horario.sql`
+  recrea la constraint de tipos con `NUEVO_HORARIO` y añade la columna
+  de resultado manual. Aplicarla en producción al desplegar.
+- El sistema de publicaciones (feed) pasa a futura `2.3.0`.
+- Pendiente de verificar en producción: observar una jornada en modo
+  prueba con el interruptor encendido antes de publicar de verdad.
+
+---
+
 ## [2.1.0] — 2026-12-27
 
 ### 📸 Publicar historias de verdad desde el panel

@@ -23,6 +23,7 @@ import {
   STORY_TYPES,
   buildClasificacion,
   buildHoyJugamos,
+  buildNuevoHorario,
   buildPrepartido,
   buildQuinteto,
   buildEjemplo,
@@ -299,9 +300,10 @@ export default function InstagramAdmin() {
       .catch(() => setStandings([]));
   }, [competitionId]);
 
-  // Las seis tarjetas siempre con vista previa: real si hay datos de ese
+  // Las siete tarjetas siempre con vista previa: real si hay datos de ese
   // tipo y, si no, ejemplo marcado (nunca registrable ni publicable).
   const stories = useMemo(() => [
+    (nextMatch ? buildNuevoHorario(nextMatch) : null) ?? buildEjemplo('NUEVO_HORARIO', { match: nextMatch }),
     (nextMatch ? buildPrepartido(nextMatch) : null) ?? buildEjemplo('PREPARTIDO', { match: nextMatch }),
     (nextMatch ? buildHoyJugamos(nextMatch) : null) ?? buildEjemplo('HOY_JUGAMOS', { match: nextMatch }),
     (winMatch ? buildResultado(winMatch, winScorersStats) : null)
@@ -443,7 +445,7 @@ export default function InstagramAdmin() {
     <div>
       <PageHeader
         title="Instagram"
-        subtitle="Las seis historias de la plantilla B con datos reales de la web. La prueba dry-run se para antes de publicar; el botón «Publicar historia» la saca de verdad en @reallisiados, con confirmación."
+        subtitle="Las siete historias de la plantilla B con datos reales de la web. La prueba dry-run se para antes de publicar; el botón «Publicar historia» la saca de verdad en @reallisiados, con confirmación."
       />
 
       {error && (
@@ -454,10 +456,11 @@ export default function InstagramAdmin() {
         <div>
           <h2 className="font-black uppercase tracking-tight">Automatización</h2>
           <p className="text-sm text-muted-foreground font-medium mt-1 max-w-xl">
-            Interruptor general, apagado por defecto. Los disparadores automáticos
-            junto al scraping todavía no están montados: aunque lo enciendas no se
-            publica nada solo. Publicar a mano con el botón de cada historia sí
-            funciona, con confirmación.
+            {status?.enabled
+              ? status?.dryRun
+                ? 'Encendida en modo prueba: cuando el scraping traiga un horario o un resultado, y en previa, hoy jugamos, clasificación y quinteto, la historia se genera y queda registrada aquí, pero no se publica nada en Instagram.'
+                : 'Encendida de verdad: las historias de nuevo horario, previa, hoy jugamos, resultado del scraping, clasificación y quinteto se publican solas en @reallisiados. Si metes un resultado a mano, esa no sale automática: la subes tú con el botón.'
+              : 'Apagada: no se genera ni se publica nada solo. Al encenderla nace en modo prueba (se genera y se registra sin publicar) hasta desactivar el modo prueba en el servidor.'}
           </p>
           {statusError && <p className="text-sm font-bold text-re-rojo mt-2">{statusError}</p>}
           {notice && <p className="text-sm font-bold mt-2">{notice}</p>}
@@ -473,7 +476,9 @@ export default function InstagramAdmin() {
               : 'border border-card-border hover:bg-muted/10'
           }`}
         >
-          {status?.enabled ? 'Activada (sin disparadores aún)' : 'Desactivada'}
+          {status?.enabled
+            ? (status?.dryRun ? 'Encendida · modo prueba' : 'Encendida · publica de verdad')
+            : 'Apagada'}
         </button>
       </section>
 
