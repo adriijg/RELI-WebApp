@@ -21,6 +21,29 @@ por fecha.
 
 ---
 
+## [2.2.1] — 2026-12-27
+
+### 🐛 Automatización Instagram: nada de historias de partidos pasados
+- Borde detectado al encender la automatización en modo prueba el
+  2026-12-27 a las 20:45: el primer disparo generó «Nuevo horario» de
+  un partido ya jugado ese día (J11, 16:00) porque no existía registro
+  previo de ese horario. Quedó en dry-run, inofensivo, pero no debe
+  pasar ni reutilizarse.
+- **Nuevo horario/horario actualizado, previa y hoy jugamos solo actúan
+  para partidos futuros:** un horario de un partido ya jugado o en
+  curso no genera historia.
+- **Un registro dry-run solo pasa a publicación real si sigue
+  vigente** (partido aún futuro, o resultado/clasificación/quinteto de
+  la jornada vigente dentro de su ventana). Si está caducado se marca
+  `DISCARDED` en la siguiente evaluación y nunca se publica; en
+  particular, el dry-run de nuevo horario de la J11 del 2026-12-27
+  queda descartado e inofensivo tras desplegar este arreglo.
+- Tests de regresión: horario de partido pasado/en curso no dispara,
+  dry-run caducado y el caso J11 se descartan sin publicar, y un
+  dry-run vigente sí se reutiliza al desactivar el modo prueba.
+
+---
+
 ## [2.2.0] — 2026-12-27
 
 ### 🤖 Automatización de historias con el scraping

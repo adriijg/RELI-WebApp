@@ -156,10 +156,11 @@ public class InstagramAutomationEngine {
         if (!isEnabled()) {
             return 0;
         }
+        discardExpiredDryRuns(now);
         int acted = 0;
         for (InstagramStoryData candidate : candidates(now)) {
             try {
-                if (act(candidate)) {
+                if (act(candidate, now)) {
                     acted++;
                 }
             } catch (Exception e) {
@@ -198,7 +199,11 @@ public class InstagramAutomationEngine {
     }
 
     private void addScheduleStories(List<InstagramStoryData> out, Match next, LocalDateTime now) {
-        if (!scheduleKnown(next)) {
+        // Solo partidos futuros: un horario de un partido ya jugado o en
+        // curso no genera historia (borde detectado el 2026-12-27 al
+        // encender el modo prueba: salió el nuevo horario de un partido
+        // jugado ese mismo día porque no había registro previo).
+        if (!scheduleKnown(next) || !next.getDate().isAfter(now)) {
             return;
         }
         // Nuevo horario: solo del próximo partido y cercano, para no
@@ -358,7 +363,7 @@ public class InstagramAutomationEngine {
      * contenedor y, solo si no hay dry-run, publicación. Devuelve true si
      * se generó algo (dry-run o publicada).
      */
-    boolean act(InstagramStoryData data) {
+    boolean act(InstagramStoryData data, LocalDateTime now) {
         String autoKey = "AUTO:" + data.dedupeKey();
         // Si Adrián ya la publicó a mano, la automatización la salta.
         if (publicationRepository.existsByDedupeKeyStartingWithAndStatus(
@@ -371,11 +376,24 @@ public class InstagramAutomationEngine {
             if (status == InstagramPublication.Status.PUBLISHED) {
                 return false;
             }
+            if (status == InstagramPublication.Status.DISCARDED) {
+                return false;
+            }
             if (status == InstagramPublication.Status.DRY_RUN && metaClient.isDryRun()) {
                 return false;
             }
-            // FAILED se reintenta; DRY_RUN pasa a real al desactivar el
-            // modo prueba. En ambos casos se reutiliza la fila.
+            if (status == InstagramPublication.Status.DRY_RUN
+                    && !isStillCurrent(data, existing.get(), now)) {
+                // Dry-run caducado (p. ej. el nuevo horario de un partido
+                // ya jugado): se descarta y nunca se publica de verdad.
+                existing.get().setStatus(InstagramPublication.Status.DISCARDED);
+                publicationRepository.save(existing.get());
+                log.info("Automatización Instagram: dry-run caducado descartado ({})",
+                        data.title());
+                return false;
+            }
+            // FAILED se reintenta; DRY_RUN vigente pasa a real al
+            // desactivar el modo prueba. En ambos casos se reutiliza la fila.
         }
         metaClient.requireConfigured();
         byte[] jpeg = renderer.renderJpeg(data);
@@ -422,6 +440,64 @@ public class InstagramAutomationEngine {
             publicationRepository.save(publication);
             throw e;
         }
+    }
+
+    /**
+     * Descarta los registros DRY_RUN automáticos caducados antes de
+     * evaluar candidatos, para que uno viejo (p. ej. el nuevo horario de
+     * un partido ya jugado, generado al encender el modo prueba el
+     * 2026-12-27) nunca se reutilice ni se publique al desactivar el
+     * dry-run, aunque su historia ya no sea candidata.
+     */
+    void discardExpiredDryRuns(LocalDateTime now) {
+        for (InstagramPublication row : publicationRepository
+                .findByStatusAndDedupeKeyStartingWith(
+                        InstagramPublication.Status.DRY_RUN, "AUTO:")) {
+            LocalDateTime matchDate = row.getMatchId() == null ? null
+                    : matchRepository.findById(row.getMatchId())
+                            .map(Match::getDate).orElse(null);
+            if (!isStillCurrent(row.getType(), matchDate, row.getCreatedAt(), now)) {
+                row.setStatus(InstagramPublication.Status.DISCARDED);
+                publicationRepository.save(row);
+                log.info("Automatización Instagram: dry-run caducado descartado ({})",
+                        row.getTitle());
+            }
+        }
+    }
+
+    /**
+     * Un registro DRY_RUN solo se reutiliza para publicar de verdad si la
+     * historia sigue vigente: partido aún futuro para nuevo
+     * horario/previa/hoy jugamos, y registro reciente dentro de la
+     * ventana de su tipo para resultado/clasificación/quinteto (la
+     * jornada vigente). Sin fecha de creación se trata como caducado.
+     */
+    static boolean isStillCurrent(InstagramStoryData data,
+                                  InstagramPublication existing, LocalDateTime now) {
+        return isStillCurrent(data.type(), data.date(), existing.getCreatedAt(), now);
+    }
+
+    static boolean isStillCurrent(InstagramPublication.Type type, LocalDateTime matchDate,
+                                  LocalDateTime createdAt, LocalDateTime now) {
+        if (createdAt == null || createdAt.isAfter(now)) {
+            return false;
+        }
+        Duration maxAge = switch (type) {
+            case NUEVO_HORARIO -> Duration.ofDays(14);
+            case PREPARTIDO -> Duration.ofHours(24);
+            case HOY_JUGAMOS -> Duration.ofHours(2);
+            case VICTORIA, DERROTA_EMPATE -> Duration.ofDays(4);
+            case CLASIFICACION -> Duration.ofDays(5);
+            case QUINTETO -> Duration.ofDays(7);
+        };
+        if (Duration.between(createdAt, now).compareTo(maxAge) > 0) {
+            return false;
+        }
+        return switch (type) {
+            case NUEVO_HORARIO, PREPARTIDO, HOY_JUGAMOS ->
+                    matchDate != null && matchDate.isAfter(now);
+            case VICTORIA, DERROTA_EMPATE, CLASIFICACION, QUINTETO -> true;
+        };
     }
 
     private InstagramStoryData.Builder base(InstagramPublication.Type type, String title,

@@ -85,6 +85,8 @@ class InstagramAutomationEngineTest {
         when(neutralMatchRepository.findByCompetitionIdAndJornada(any(), any()))
                 .thenReturn(List.of());
         when(publicationRepository.findByDedupeKey(anyString())).thenReturn(Optional.empty());
+        when(publicationRepository.findByStatusAndDedupeKeyStartingWith(any(), anyString()))
+                .thenReturn(List.of());
         when(publicationRepository.existsByDedupeKeyStartingWithAndStatus(anyString(), any()))
                 .thenReturn(false);
         when(publicationRepository.existsByDedupeKeyStartingWithAndStatusIn(anyString(), anyList()))
@@ -292,5 +294,88 @@ class InstagramAutomationEngineTest {
                 .thenReturn(Optional.of(previous));
         assertEquals(0, engine.evaluate(LocalDateTime.of(2026, 12, 29, 10, 0)));
         verify(meta, never()).createStoryContainer(anyString());
+    }
+
+    @Test
+    void pastOrInProgressMatchScheduleDoesNotTrigger() {
+        // Borde 2026-12-27: partido jugado ese día a las 16:00; al
+        // encender el modo prueba a las 20:45 no debe salir nuevo horario
+        // (ni previa ni hoy jugamos) aunque no haya registro previo.
+        Match played = nextMatch();
+        played.setDate(LocalDateTime.of(2026, 12, 27, 16, 0));
+        matches = List.of(played);
+        assertTrue(engine(true, true)
+                .candidates(LocalDateTime.of(2026, 12, 27, 20, 45)).isEmpty());
+
+        // Partido en curso (empezó hace media hora): tampoco.
+        played.setDate(LocalDateTime.of(2026, 12, 27, 20, 15));
+        assertTrue(engine(true, true)
+                .candidates(LocalDateTime.of(2026, 12, 27, 20, 45)).isEmpty());
+    }
+
+    @Test
+    void expiredDryRunIsDiscardedAndNeverPublished() {
+        matches = List.of(nextMatch());
+        InstagramAutomationEngine engine = engine(true, false);
+        InstagramPublication stale = new InstagramPublication();
+        stale.setType(InstagramPublication.Type.NUEVO_HORARIO);
+        stale.setStatus(InstagramPublication.Status.DRY_RUN);
+        stale.setDedupeKey("AUTO:NUEVO_HORARIO:match:16:2027-01-03T17:10:00|Pabellón Cantueña");
+        stale.setMatchId(16L);
+        stale.setCreatedAt(LocalDateTime.of(2026, 12, 10, 10, 0));
+        when(publicationRepository.findByDedupeKey(anyString()))
+                .thenReturn(Optional.of(stale));
+        when(publicationRepository.findByStatusAndDedupeKeyStartingWith(any(), anyString()))
+                .thenReturn(List.of(stale));
+        when(matchRepository.findById(16L)).thenReturn(Optional.of(nextMatch()));
+
+        assertEquals(0, engine.evaluate(LocalDateTime.of(2026, 12, 29, 10, 0)));
+        assertEquals(InstagramPublication.Status.DISCARDED, stale.getStatus());
+        verify(meta, never()).createStoryContainer(anyString());
+        verify(meta, never()).publishStoryContainer(anyString());
+    }
+
+    @Test
+    void pastMatchDryRunFromSwitchOnIsDiscarded() {
+        // El DRY_RUN real del 2026-12-27 20:45: nuevo horario de la J11 ya
+        // jugada. Aunque Adrián desactive el dry-run, nunca se publica.
+        matches = List.of();
+        InstagramAutomationEngine engine = engine(true, false);
+        InstagramPublication j11 = new InstagramPublication();
+        j11.setType(InstagramPublication.Type.NUEVO_HORARIO);
+        j11.setStatus(InstagramPublication.Status.DRY_RUN);
+        j11.setDedupeKey("AUTO:NUEVO_HORARIO:match:15:2026-12-27T16:00:00|Pabellón Cantueña");
+        j11.setMatchId(15L);
+        j11.setTitle("Nuevo horario vs Aquí No Hay Quien Marque F.S (J11)");
+        j11.setCreatedAt(LocalDateTime.of(2026, 12, 27, 20, 45));
+        when(publicationRepository.findByStatusAndDedupeKeyStartingWith(any(), anyString()))
+                .thenReturn(List.of(j11));
+        Match played = lastMatch();
+        played.setDate(LocalDateTime.of(2026, 12, 27, 16, 0));
+        when(matchRepository.findById(15L)).thenReturn(Optional.of(played));
+
+        assertEquals(0, engine.evaluate(LocalDateTime.of(2026, 12, 28, 10, 0)));
+        assertEquals(InstagramPublication.Status.DISCARDED, j11.getStatus());
+        verify(meta, never()).publishStoryContainer(anyString());
+    }
+
+    @Test
+    void currentDryRunIsReusedWhenDryRunTurnsOff() {
+        matches = List.of(nextMatch());
+        InstagramAutomationEngine engine = engine(true, false);
+        InstagramPublication current = new InstagramPublication();
+        current.setType(InstagramPublication.Type.NUEVO_HORARIO);
+        current.setStatus(InstagramPublication.Status.DRY_RUN);
+        current.setMatchId(16L);
+        current.setCreatedAt(LocalDateTime.of(2026, 12, 28, 10, 0));
+        when(publicationRepository.findByDedupeKey(anyString()))
+                .thenReturn(Optional.of(current));
+        when(publicationRepository.findByStatusAndDedupeKeyStartingWith(any(), anyString()))
+                .thenReturn(List.of(current));
+        when(matchRepository.findById(16L)).thenReturn(Optional.of(nextMatch()));
+
+        assertEquals(1, engine.evaluate(LocalDateTime.of(2026, 12, 29, 10, 0)));
+        verify(meta).publishStoryContainer("container-auto");
+        assertEquals(InstagramPublication.Status.PUBLISHED, current.getStatus());
     }
 }

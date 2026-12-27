@@ -17,4 +17,8 @@ public interface InstagramPublicationRepository extends JpaRepository<InstagramP
                                                      java.util.Collection<InstagramPublication.Status> statuses);
 
     List<InstagramPublication> findTop50ByOrderByCreatedAtDesc();
+
+    /** Registros automáticos en un estado, para descartar dry-runs caducados. */
+    List<InstagramPublication> findByStatusAndDedupeKeyStartingWith(
+            InstagramPublication.Status status, String dedupeKeyPrefix);
 }
