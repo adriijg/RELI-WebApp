@@ -93,6 +93,7 @@ class FfmScheduledSyncTest {
     void scheduleCheckOnlyUntilRealTimeIsPublished() {
         Match unpublished = match(11, LocalDateTime.of(2027, 1, 3, 0, 0), MatchStatus.SCHEDULED);
         Match published = match(11, LocalDateTime.of(2027, 1, 3, 17, 10), MatchStatus.SCHEDULED);
+        published.setLocation("Polideportivo Municipal");
         assertFalse(FfmSyncService.scheduleKnown(unpublished));
         assertTrue(FfmSyncService.scheduleKnown(published));
 
@@ -145,6 +146,7 @@ class FfmScheduledSyncTest {
         LocalDateTime now = LocalDateTime.now();
         Match last = match(10, now.minusDays(1), MatchStatus.FINISHED);
         Match next = match(11, now.plusDays(6).withHour(17).withMinute(10), MatchStatus.SCHEDULED);
+        next.setLocation("Polideportivo Municipal");
         when(matches.findByCompetitionId(1L)).thenReturn(List.of(last, next));
         when(neutrals.list(1L, 10)).thenReturn(List.of(neutral(MatchStatus.FINISHED, 2, 1)));
 

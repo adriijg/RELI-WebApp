@@ -48,6 +48,16 @@ public interface MatchRepository extends JpaRepository<Match, Long> {
             + "AND m.date IS NOT NULL AND m.date <= :cutoff")
     int finishExpiredMatches(@Param("cutoff") LocalDateTime cutoff);
 
+    /** Marca el aviso de horario como enviado, con la fecha/sede avisadas. */
+    @Modifying
+    @Query("UPDATE Match m SET m.scheduleNotifiedAt = :notifiedAt, "
+            + "m.scheduleNotifiedDate = :notifiedDate, "
+            + "m.scheduleNotifiedLocation = :notifiedLocation WHERE m.id = :matchId")
+    int markScheduleNotified(@Param("matchId") Long matchId,
+                             @Param("notifiedAt") LocalDateTime notifiedAt,
+                             @Param("notifiedDate") LocalDateTime notifiedDate,
+                             @Param("notifiedLocation") String notifiedLocation);
+
     @Modifying
     @Query("DELETE FROM Stat s WHERE s.match.id = :matchId")
     void deleteStatsByMatchId(@Param("matchId") Long matchId);

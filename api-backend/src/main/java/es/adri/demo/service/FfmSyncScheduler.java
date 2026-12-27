@@ -36,9 +36,11 @@ public class FfmSyncScheduler {
     private static final String ZONE = "Europe/Madrid";
 
     private final FfmSyncService ffmSyncService;
+    private final AdminAlertService adminAlertService;
 
-    public FfmSyncScheduler(FfmSyncService ffmSyncService) {
+    public FfmSyncScheduler(FfmSyncService ffmSyncService, AdminAlertService adminAlertService) {
         this.ffmSyncService = ffmSyncService;
+        this.adminAlertService = adminAlertService;
     }
 
     @Scheduled(cron = "${app.ffm.sync-cron-monday-morning:0 0 9 * * MON}", zone = ZONE)
@@ -63,6 +65,9 @@ public class FfmSyncScheduler {
             log.info("Chequeo programado FFM {}: fin", check);
         } catch (Exception e) {
             log.error("Chequeo programado FFM {}: error general", check, e);
+            adminAlertService.alert("ffm-scheduler-failure",
+                    "Fallo general en el scraping automático de la federación",
+                    "El chequeo programado " + check + " falló entero: " + e.getMessage());
         }
     }
 }

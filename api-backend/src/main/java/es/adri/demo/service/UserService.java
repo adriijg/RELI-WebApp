@@ -300,8 +300,16 @@ public class UserService {
         emailTokenService.verify(token);
     }
 
+    public boolean isEmailEnabled() {
+        return emailEnabled;
+    }
+
     public boolean resendVerification(String email) {
-        if (!emailEnabled) return false;
+        if (!emailEnabled) {
+            log.warn("Reenvio de verificacion pedido pero el correo esta desactivado "
+                    + "(EMAIL_ENABLED=false o sin definir)");
+            return false;
+        }
         Optional<User> pending = userRepository.findByEmail(email)
                 .filter(user -> Boolean.FALSE.equals(user.getEmailVerified()));
         pending.ifPresent(user -> emailTokenService.sendVerification(user));
@@ -309,9 +317,12 @@ public class UserService {
     }
 
     public void requestPasswordReset(String email) {
-        userRepository.findByEmail(email).ifPresent(user -> {
-            if (emailEnabled) emailTokenService.sendPasswordReset(user);
-        });
+        if (!emailEnabled) {
+            log.warn("Recuperacion de contrasena pedida pero el correo esta desactivado "
+                    + "(EMAIL_ENABLED=false o sin definir)");
+            return;
+        }
+        userRepository.findByEmail(email).ifPresent(emailTokenService::sendPasswordReset);
     }
 
     public void resetPassword(String token, String password) {

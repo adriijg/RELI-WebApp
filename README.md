@@ -84,7 +84,9 @@ El proyecto sigue un esquema de versiones estructurado en formato **`1.MM.DD`**:
 ### 📧 Notificaciones Automatizadas (Gmail SMTP)
 - Aviso automático a todos los usuarios verificados tan pronto como la Federación fija la hora y el campo de juego.
 - Emails transaccionales con plantilla responsive HTML y escudo corporativo embebido (verificación de cuenta, cambio de contraseña, avisos de partidos).
-- Si el envío está desactivado (`EMAIL_ENABLED` distinto de `true` en el `.env`), queda registrado un aviso en logs; el estado y la prueba SMTP se comprueban desde el panel de administración.
+- Si el envío está desactivado (`EMAIL_ENABLED` distinto de `true` en el `.env`), queda registrado un aviso en logs y la API lo dice claro (503) al pedir verificación/recuperación; el estado y la prueba SMTP se comprueban desde el panel de administración.
+- **Fiabilidad:** verificación/recuperación se envían tras guardar el token (commit), con reintentos, cooldown de reenvío de 60 s y alerta al admin si SMTP falla (el token sigue válido). El aviso de horario del próximo partido solo se marca como enviado cuando SMTP lo acepta para todos los verificados; si la federación cambia hora o sede se re-avisa, y sin datos nuevos del scraping no se manda nada. El chequeo de horarios sigue a diario hasta que haya hora **y sede**.
+- **Alertas al admin** (una por incidente): scraping automático que falla, dispositivo Novanet rechazado (10005), martes sin datos y correos que no salen. Van a `ADMIN_ALERT_EMAIL` si se define; si no, a la cuenta del club y a los ADMIN verificados.
 
 ### 🎛️ Panel de Administración Integral (Backoffice)
 - Gestión completa (CRUD) de Temporadas, Competiciones (Liga y Copas), Partidos, Plantilla, Noticias y Usuarios.

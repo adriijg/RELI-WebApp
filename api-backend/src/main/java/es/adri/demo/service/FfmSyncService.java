@@ -25,6 +25,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.time.Duration;
+import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -82,6 +83,26 @@ public class FfmSyncService {
     private final MatchService matchService;
     private final NeutralMatchService neutralMatchService;
     private final FfmSyncRunRepository runRepository;
+
+    /** Alertas al admin ante fallos del chequeo automatico (opcional en tests). */
+    private AdminAlertService adminAlertService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setAdminAlertService(AdminAlertService adminAlertService) {
+        this.adminAlertService = adminAlertService;
+    }
+
+    private void alertAdmin(String key, String subject, String body) {
+        if (adminAlertService != null) {
+            adminAlertService.alert(key, subject, body);
+        }
+    }
+
+    private void clearAdminAlerts(String prefix) {
+        if (adminAlertService != null) {
+            adminAlertService.clearByPrefix(prefix);
+        }
+    }
 
     @Value("${app.ffm.base-url:https://parla.ffmadrid.es}")
     private String baseUrl;
@@ -368,6 +389,10 @@ public class FfmSyncService {
                     syncScheduledCompetition(competition, check);
                 } catch (Exception e) {
                     log.error("Chequeo programado FFM {}: fallo en {}", check, competition.getName(), e);
+                    alertAdmin("ffm-failure-" + competition.getId(),
+                            "Fallo en el scraping automático de la federación",
+                            "El chequeo automático (" + check + ") de " + competition.getName()
+                                    + " falló: " + e.getMessage());
                 }
             }
         } finally {
@@ -410,6 +435,42 @@ public class FfmSyncService {
             log.info("Chequeo programado FFM {}: {} J{} horarios ya conocidos o fuera de ventana, no se pide nada",
                     check, competition.getName(), nextJornada);
         }
+
+        if (check == ScheduledCheck.DAILY && now.getDayOfWeek() == DayOfWeek.TUESDAY) {
+            alertIfTuesdayStillNoData(competition, now);
+        }
+    }
+
+    /**
+     * Martes y sigue sin datos: el lunes no trajo resultados completos o aun
+     * no hay horario/sede de la siguiente jornada. Una alerta por jornada.
+     * Se evalua despues del chequeo de hoy, releyendo BD, para no avisar si
+     * la pasada de esta manana ya lo trajo.
+     */
+    private void alertIfTuesdayStillNoData(Competition competition, LocalDateTime now) {
+        List<Match> fresh = matchRepository.findByCompetitionId(competition.getId());
+        Match last = lastPlayedMatch(fresh, now);
+        Match next = nextMatch(fresh, now);
+        java.util.List<String> pending = new java.util.ArrayList<>();
+        Integer jornada = null;
+        if (last != null && !last.getDate().isBefore(now.minusDays(4))
+                && !resultsComplete(last, neutralMatchService.list(competition.getId(), last.getJornada()))) {
+            pending.add("resultados de la jornada " + last.getJornada() + " incompletos");
+            jornada = last.getJornada();
+        }
+        if (next != null && !next.isManual() && !scheduleKnown(next)
+                && !next.getDate().isAfter(now.plusDays(10))) {
+            pending.add("horario/sede de la jornada " + next.getJornada() + " sin publicar");
+            jornada = next.getJornada();
+        }
+        if (!pending.isEmpty()) {
+            alertAdmin("ffm-tuesday-no-data-" + competition.getId() + "-" + jornada + "-" + now.toLocalDate(),
+                    "Martes y la federación sigue sin datos (" + competition.getName() + ")",
+                    "Tras los chequeos del lunes y de hoy martes sigue pendiente: "
+                            + String.join("; ", pending) + ".\n"
+                            + "Se seguira chequeando cada manana hasta el sabado; "
+                            + "si quieres, sincroniza la jornada a mano desde el panel.");
+        }
     }
 
     /** Una pasada a UNA jornada, registrada como ejecución programada. */
@@ -427,6 +488,8 @@ public class FfmSyncService {
             run.setStatus(FfmSyncRun.Status.OK);
             run.setFinishedAt(LocalDateTime.now());
             runRepository.save(run);
+            clearAdminAlerts("ffm-failure-" + competition.getId());
+            clearAdminAlerts("ffm-device-" + competition.getId());
             log.info("Chequeo programado FFM: {} J{} {} OK ({} partidos)",
                     competition.getName(), jornada, what, result.games());
         } catch (Exception e) {
@@ -436,6 +499,19 @@ public class FfmSyncService {
             runRepository.save(run);
             log.error("Chequeo programado FFM: fallo al traer {} de {} J{}",
                     what, competition.getName(), jornada, e);
+            String detail = String.valueOf(e.getMessage());
+            if (detail.contains("10005") || detail.contains("FFM_DEVICE_ID")) {
+                alertAdmin("ffm-device-" + competition.getId(),
+                        "Novanet rechaza el dispositivo del scraping",
+                        "La federacion no acepta el dispositivo configurado para " + competition.getName()
+                                + " (jornada " + jornada + ").\n" + detail + "\n"
+                                + "Hay que autorizar el dispositivo o renovar FFM_DEVICE_ID en el .env del NAS.");
+            } else {
+                alertAdmin("ffm-failure-" + competition.getId() + "-" + jornada,
+                        "Fallo en el scraping automático de la federación",
+                        "No se pudieron traer " + what + " de " + competition.getName()
+                                + " jornada " + jornada + ": " + detail);
+            }
         }
     }
 
@@ -472,9 +548,14 @@ public class FfmSyncService {
                 && n.getHomeGoals() != null && n.getAwayGoals() != null);
     }
 
-    /** Horario conocido: hay hora real (no el 00:00 de «aún sin publicar»). */
+    /**
+     * Horario conocido: hay hora real (no el 00:00 de «aún sin publicar») y
+     * sede. Si llega la hora pero no la sede se sigue chequeando a diario,
+     * porque el aviso de horario necesita ambas y si no, no saldria nunca.
+     */
     static boolean scheduleKnown(Match next) {
-        return next != null && hasTime(next.getDate());
+        return next != null && hasTime(next.getDate())
+                && next.getLocation() != null && !next.getLocation().isBlank();
     }
 
     /**
