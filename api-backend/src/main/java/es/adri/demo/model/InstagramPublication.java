@@ -31,7 +31,7 @@ import lombok.Setter;
 public class InstagramPublication extends BaseEntity {
 
     public enum Type {
-        PREPARTIDO, HOY_JUGAMOS, VICTORIA, DERROTA_EMPATE, QUINTETO, CLASIFICACION
+        NUEVO_HORARIO, PREPARTIDO, HOY_JUGAMOS, VICTORIA, DERROTA_EMPATE, QUINTETO, CLASIFICACION
     }
 
     public enum Status {

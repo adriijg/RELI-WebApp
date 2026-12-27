@@ -98,6 +98,19 @@ public class ImageStorageService {
         return upload(file, "instagram/", true);
     }
 
+    /** Igual que {@link #uploadInstagramStory} pero con el JPEG ya en memoria
+     *  (render en servidor de la automatización, sin navegador). */
+    public UploadedImage uploadInstagramStoryBytes(byte[] jpeg) {
+        if (jpeg == null || jpeg.length == 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se ha recibido ninguna imagen");
+        }
+        if (jpeg.length > MAX_IMAGE_BYTES) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                    "La imagen supera el máximo de 5 MB");
+        }
+        return uploadBytes(jpeg, "instagram/", true);
+    }
+
     private UploadedImage upload(MultipartFile file, String pathPrefix, boolean requireJpeg) {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se ha recibido ninguna imagen");
@@ -112,6 +125,10 @@ public class ImageStorageService {
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pudo leer la imagen", e);
         }
+        return uploadBytes(bytes, pathPrefix, requireJpeg);
+    }
+
+    private UploadedImage uploadBytes(byte[] bytes, String pathPrefix, boolean requireJpeg) {
         ImageType type = detectImageType(bytes);
         if (requireJpeg && (type == null || !"image/jpeg".equals(type.contentType()))) {
             throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,

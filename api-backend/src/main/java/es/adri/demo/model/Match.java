@@ -69,6 +69,12 @@ public class Match extends BaseEntity {
     @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean manual = false;
 
+    // El resultado lo tecleó Adrián en la web (no vino del scraping): la
+    // historia automática de resultado no debe salir, la sube él a mano.
+    // Una vez marcado no se desmarca aunque luego llegue por scraping.
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean resultEnteredManually = false;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "competition_id", nullable = false)
     private Competition competition;

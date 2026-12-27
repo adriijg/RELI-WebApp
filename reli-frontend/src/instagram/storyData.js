@@ -9,6 +9,7 @@
  */
 
 export const STORY_TYPES = [
+  { id: 'NUEVO_HORARIO', label: 'Nuevo horario', hint: 'Al publicarse la hora' },
   { id: 'PREPARTIDO', label: 'Prepartido', hint: '24 h antes' },
   { id: 'HOY_JUGAMOS', label: 'Hoy jugamos', hint: '2 h antes' },
   { id: 'VICTORIA', label: 'Victoria', hint: 'Pospartido' },
@@ -48,6 +49,23 @@ function matchBase(match) {
     time: date ? formatTime(date) : null,
     dayMonth: date ? formatDayMonth(date) : null,
     dayLong: date ? DAY_LONG[date.getDay()] : null,
+  };
+}
+
+/** Nuevo horario: día, hora y pabellón del próximo partido. Sin fecha
+ *  con hora real y sin pabellón no hay historia. La clave incluye fecha
+ *  y pabellón: si el horario cambia, es una historia nueva. */
+export function buildNuevoHorario(match, { updated = false } = {}) {
+  const base = matchBase(match);
+  if (!base?.date || !base.location) return null;
+  if (base.date.getHours() === 0 && base.date.getMinutes() === 0) return null;
+  return {
+    type: 'NUEVO_HORARIO',
+    dedupeKey: `NUEVO_HORARIO:match:${base.matchId}:${match.date}|${base.location.trim()}`,
+    title: `${updated ? 'Horario actualizado' : 'Nuevo horario'} vs ${base.rival}`
+      + `${base.jornada ? ` (J${base.jornada})` : ''}`,
+    scheduleUpdated: updated,
+    ...base,
   };
 }
 
@@ -254,11 +272,13 @@ const EXAMPLE_MATCH = {
  */
 export function buildEjemplo(type, { match = null, stats = [] } = {}) {
   let story = null;
-  if (type === 'PREPARTIDO' || type === 'HOY_JUGAMOS') {
+  if (type === 'NUEVO_HORARIO' || type === 'PREPARTIDO' || type === 'HOY_JUGAMOS') {
     const source = match?.rival && parseMatchDate(match.date) ? match : EXAMPLE_MATCH;
-    story = type === 'PREPARTIDO'
-      ? buildPrepartido(source)
-      : buildHoyJugamos(source, new Date(parseMatchDate(source.date).getTime() - 2 * 3_600_000));
+    story = type === 'NUEVO_HORARIO'
+      ? buildNuevoHorario({ ...source, location: source.location || EXAMPLE_MATCH.location })
+      : type === 'PREPARTIDO'
+        ? buildPrepartido(source)
+        : buildHoyJugamos(source, new Date(parseMatchDate(source.date).getTime() - 2 * 3_600_000));
   } else if (type === 'VICTORIA' || type === 'DERROTA_EMPATE') {
     const base = match?.rival ? match : { ...EXAMPLE_MATCH, status: 'FINISHED' };
     const our = base.ourGoals ?? 3;
