@@ -15,7 +15,10 @@ el `.env` del NAS; verificado contra la API que @reallisiados responde.
 La prueba dry-run (abajo) está fusionada, desplegada y **verificada en
 producción el 2026-12-27 a las 18:36 CET**: contenedor de historia en
 Meta `FINISHED` sin publicar nada. El botón manual de publicar historia
-de verdad llega con la **2.1.0** (en rama/PR, pendiente de su sí).
+de verdad (**2.1.0**) está desplegado y **verificado en producción el
+2026-12-27 por la tarde**: Adrián pulsó «Publicar historia», confirmó
+«funciona!!» y salió la primera historia real desde la web en
+@reallisiados, con la cadena completa verificada hasta `media_publish`.
 
 ## Plantilla elegida
 
@@ -147,8 +150,10 @@ Es publicación **manual**, historia a historia. `INSTAGRAM_DRY_RUN=true`
 en el `.env` protege la automatización futura (disparadores del
 scraping), que sigue sin montar y con el interruptor apagado por
 defecto; no bloquea este botón, porque detrás hay un admin confirmando
-en pantalla. La primera publicación real queda pendiente de verificar
-pulsando el botón tras desplegar la 2.1.0.
+en pantalla. **Verificado en producción el 2026-12-27 por la tarde:**
+tras desplegar la 2.1.0, Adrián pulsó «Publicar historia» en el panel
+admin y confirmó «funciona!!»; primera historia real publicada desde
+la web en @reallisiados.
 
 ## Siguientes pasos (en orden)
 
@@ -166,17 +171,24 @@ pulsando el botón tras desplegar la 2.1.0.
   producción: canvas → JPEG → backend en el NAS → Supabase
   (`images/instagram/`) → contenedor de historia en Meta `FINISHED`,
   sin publicar.
-- ⏳ Botón «Publicar historia» (2.1.0) en rama/PR: falta que Adrián lo
-  apruebe, se despliegue y pulse la primera publicación real.
+- ✅ Botón «Publicar historia» (2.1.0, PR #20) fusionado y desplegado
+  el 2026-12-27; Adrián pulsó la primera publicación real esa tarde y
+  confirmó «funciona!!». Primera historia real desde la web en
+  @reallisiados, cadena verificada hasta `media_publish`.
 - `FFM_DEVICE_ID` ya está en el `.env` del NAS desde el 2026-12-26/27 y el
   scraping quedó restablecido; queda la confirmación automática del lunes.
 
-### 2. Fase 2 — Publicar de verdad y disparadores junto al scraping
+### 2. Fase 2 — Disparadores automáticos junto al scraping
 
-Pendiente del sí de Adrián: primera publicación real y disparadores
-automáticos del scraping, con el interruptor apagado hasta entonces.
-El sistema de publicaciones (feed), además de historias, queda como
-futura `2.2.0`.
+La publicación manual ya está verificada (arriba). Quedan los
+disparadores automáticos del scraping, pendientes de definición y del
+sí de Adrián, con el interruptor de automatización apagado y
+`INSTAGRAM_DRY_RUN=true` protegiéndolos hasta entonces. Horarios
+propuestos, sin confirmar: previa 24 h antes, «hoy jugamos» 2 h antes,
+quinteto el viernes por la mañana; y por decidir si la historia de
+resultado sale inmediatamente con el marcador o espera al acta con los
+goleadores. El sistema de publicaciones (feed), además de historias,
+queda como futura `2.2.0`.
 
 - El scraping FFM importa partidos y horarios → se programan prepartido y
   «hoy jugamos».
