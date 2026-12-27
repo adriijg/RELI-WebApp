@@ -41,11 +41,16 @@ estados. A partir de aquí manda el esquema semántico explicado arriba.
   subida directa del archivo), crea el contenedor de historia en Meta y
   **se para antes de publicar, siempre**. Verificado: despliegue en el
   NAS, backend sano, endpoint protegido (401 sin sesión) y tests
-  (backend 108/108, frontend 16/16, CI en verde). **Pendiente de
-  confirmar:** la llamada real a Meta creando el contenedor, que se
-  comprueba pulsando el botón en el panel; el primer intento falló al
-  guardar el registro por la constraint de estados (ver abajo) y está
-  pendiente de reintento.
+  (backend 108/108, frontend 16/16, CI en verde). **Verificado en
+  producción el 2026-12-27 a las 18:36 CET:** Adrián pulsó el botón
+  desde el móvil en la historia «Hoy jugamos» (J11 vs Aquí No Hay
+  Quien Marque F.S.) y el panel respondió «Prueba correcta: Meta creó
+  el contenedor y la imagen le vale. No se ha publicado nada; el
+  contenedor caduca en 24 horas. Contenedor en Meta: FINISHED».
+  Cadena completa probada: canvas → JPEG → backend en el NAS →
+  Supabase (`images/instagram/`) → contenedor de historia en Meta
+  `FINISHED`, sin publicar. (El primer intento había fallado al
+  guardar el registro por la constraint de estados, ver abajo.)
 - **Arreglo de la constraint de estados:** `ddl-auto=update` no actualiza
   check constraints existentes; migración aplicada en producción y
   guardada en
@@ -53,11 +58,10 @@ estados. A partir de aquí manda el esquema semántico explicado arriba.
 - **Panel admin en escritorio:** la vista previa de historias ya no ocupa
   todo el ancho de la tarjeta (se veía enorme en ordenador); altura
   limitada y ancho 9:16. En móvil, como estaba.
-- **Siguientes pasos:** reintentar el dry-run y confirmar contenedor
-  `FINISHED` sin publicar nada; después, disparadores junto al scraping
-  FFM con el interruptor apagado y el sí de Adrián antes de la primera
-  publicación real, y sistema de publicaciones (feed) además de
-  historias.
+- **Siguientes pasos:** publicar de verdad y disparadores automáticos
+  junto al scraping FFM, pendientes del sí de Adrián (interruptor
+  apagado hasta entonces); sistema de publicaciones (feed) además de
+  historias como futura `2.1.0`.
 
 ## [1.12.27] — 2026-12-27
 
