@@ -50,7 +50,14 @@ public class Match extends BaseEntity {
     private Integer jornada;
 
     // Fecha en la que se aviso por email del horario confirmado (null = sin avisar).
+    // Solo se marca cuando SMTP acepta el correo, nunca al encolarlo.
     private LocalDateTime scheduleNotifiedAt;
+
+    // Fecha/hora y sede que se avisaron: si la federacion las cambia despues,
+    // el aviso se repite con los datos nuevos; si no cambian, no se repite.
+    private LocalDateTime scheduleNotifiedDate;
+
+    private String scheduleNotifiedLocation;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 30)

@@ -11,13 +11,17 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
@@ -25,10 +29,16 @@ import org.springframework.web.server.ResponseStatusException;
  * <p>
  * Un partido pasa a tener "horario confirmado" cuando esta programado, tiene una
  * hora real (distinta de las 00:00) y una sede. En ese momento se avisa a los
- * usuarios verificados una sola vez ({@link Match#getScheduleNotifiedAt()}).
- * El aviso se dispara tanto desde las ediciones manuales del admin como desde el
- * scraping, porque se llama desde {@link MatchService}. Si se envio mal, el admin
- * puede reenviarlo a mano.
+ * usuarios verificados. El aviso se dispara tanto desde las ediciones manuales
+ * del admin como desde el scraping, porque se llama desde {@link MatchService}:
+ * si el scraping no encuentra datos nuevos, no se manda nada.
+ * <p>
+ * Fiabilidad: el envio sale despues del commit que guarda el partido y el flag
+ * {@link Match#getScheduleNotifiedAt()} solo se marca cuando SMTP acepta el
+ * correo para todos los destinatarios; si falla, queda sin marcar y el
+ * siguiente chequeo lo reintenta (y se alerta al admin). Se guarda ademas la
+ * fecha/sede avisadas: si la federacion cambia hora o sede despues, se
+ * re-avisa con los datos nuevos; si no cambian, no se repite.
  */
 @Service
 public class MatchNotificationService {
@@ -42,6 +52,8 @@ public class MatchNotificationService {
     private final EmailService emailService;
     private final AsyncEmailService asyncEmailService;
     private final EmailTemplateService templateService;
+    private final AdminAlertService adminAlertService;
+    private final TransactionTemplate transactionTemplate;
 
     @Value("${app.email.frontend-url:http://localhost:5173}")
     private String frontendUrl;
@@ -51,13 +63,17 @@ public class MatchNotificationService {
                                     UserRepository userRepository,
                                     EmailService emailService,
                                     AsyncEmailService asyncEmailService,
-                                    EmailTemplateService templateService) {
+                                    EmailTemplateService templateService,
+                                    AdminAlertService adminAlertService,
+                                    PlatformTransactionManager transactionManager) {
         this.matchRepository = matchRepository;
         this.competitionRepository = competitionRepository;
         this.userRepository = userRepository;
         this.emailService = emailService;
         this.asyncEmailService = asyncEmailService;
         this.templateService = templateService;
+        this.adminAlertService = adminAlertService;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     /** Asunto + cuerpo HTML del aviso de horario. */
@@ -82,21 +98,95 @@ public class MatchNotificationService {
         return match.getLocation() != null && !match.getLocation().isBlank();
     }
 
+    /** ¿Lo ya avisado coincide con la fecha/sede actuales? */
+    static boolean alreadyNotifiedForCurrentSchedule(Match match) {
+        return match.getScheduleNotifiedAt() != null
+                && Objects.equals(match.getScheduleNotifiedDate(), match.getDate())
+                && Objects.equals(normalize(match.getScheduleNotifiedLocation()), normalize(match.getLocation()));
+    }
+
+    private static String normalize(String s) {
+        return s == null ? null : s.trim();
+    }
+
     /**
-     * Envia el aviso si el horario acaba de quedar confirmado y aun no se aviso.
-     * Es idempotente: en ediciones posteriores (manuales o del scraping) no reenvia.
+     * Envia el aviso si el horario acaba de quedar confirmado o si la fecha/sede
+     * cambiaron desde el ultimo aviso. Sin datos nuevos no manda nada.
      */
     @Transactional
     public void notifyIfConfirmed(Match match) {
-        if (match == null || match.getScheduleNotifiedAt() != null || !isScheduleConfirmed(match)) {
+        if (match == null || !isScheduleConfirmed(match)) {
             return;
         }
         if (!emailService.isEnabled()) {
+            log.warn("Horario confirmado (partido id={}) pero el correo esta desactivado: no se avisa",
+                    match.getId());
             return;
         }
-        sendToVerifiedUsers(match);
-        match.setScheduleNotifiedAt(LocalDateTime.now());
-        matchRepository.save(match);
+        if (alreadyNotifiedForCurrentSchedule(match)) {
+            return;
+        }
+        if (match.getScheduleNotifiedAt() != null && match.getScheduleNotifiedDate() == null) {
+            // Partido avisado antes de guardar fecha/sede avisadas: se adopta
+            // el horario actual como avisado sin reenviar a todo el mundo. Si
+            // la federacion lo cambia a partir de ahora, si se re-avisara.
+            match.setScheduleNotifiedDate(match.getDate());
+            match.setScheduleNotifiedLocation(match.getLocation());
+            matchRepository.save(match);
+            return;
+        }
+        boolean change = match.getScheduleNotifiedAt() != null;
+        ScheduleMail mail = buildScheduleMail(match, change);
+        Long matchId = match.getId();
+        LocalDateTime notifiedDate = match.getDate();
+        String notifiedLocation = match.getLocation();
+        String rival = match.getRival();
+        AfterCommit.run(() -> dispatch(matchId, rival, mail, notifiedDate, notifiedLocation));
+    }
+
+    /** Envia a los verificados y solo marca el flag si SMTP acepta todos. */
+    private void dispatch(Long matchId, String rival, ScheduleMail mail,
+                          LocalDateTime notifiedDate, String notifiedLocation) {
+        List<User> users = userRepository.findByEmailVerifiedTrue();
+        if (users.isEmpty()) {
+            log.info("Aviso de horario sin destinatarios verificados (partido id={}): no se marca", matchId);
+            return;
+        }
+        AtomicInteger remaining = new AtomicInteger(users.size());
+        AtomicInteger failures = new AtomicInteger();
+        for (User user : users) {
+            asyncEmailService.sendWithRetryAsync(user.getEmail(), mail.subject(), mail.html(),
+                    () -> finishDispatch(matchId, rival, users.size(), remaining, failures,
+                            notifiedDate, notifiedLocation),
+                    () -> {
+                        failures.incrementAndGet();
+                        finishDispatch(matchId, rival, users.size(), remaining, failures,
+                                notifiedDate, notifiedLocation);
+                    });
+        }
+    }
+
+    private void finishDispatch(Long matchId, String rival, int recipients, AtomicInteger remaining,
+                                AtomicInteger failures, LocalDateTime notifiedDate, String notifiedLocation) {
+        if (remaining.decrementAndGet() != 0) {
+            return;
+        }
+        if (failures.get() == 0) {
+            transactionTemplate.executeWithoutResult(status ->
+                    matchRepository.markScheduleNotified(matchId, LocalDateTime.now(),
+                            notifiedDate, notifiedLocation));
+            log.info("Aviso de horario enviado a {} usuarios (partido id={}, rival={})",
+                    recipients, matchId, rival);
+        } else {
+            log.error("Aviso de horario partido id={}: {} de {} envios fallaron; flag sin marcar, "
+                    + "se reintentara en el siguiente chequeo", matchId, failures.get(), recipients);
+            adminAlertService.alert("schedule-mail-failure-" + matchId,
+                    "No salió el aviso de horario del próximo partido",
+                    "El aviso de horario contra " + rival + " falló para " + failures.get()
+                            + " de " + recipients + " usuarios verificados.\n"
+                            + "No se marcó como enviado: se reintentará en el siguiente chequeo. "
+                            + "Revisa la contraseña de aplicación de Gmail en el .env del NAS.");
+        }
     }
 
     /** Reenvio manual del aviso de horario de un partido (ignora el flag). */
@@ -112,32 +202,44 @@ public class MatchNotificationService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "El partido no tiene horario confirmado (hora distinta de 00:00 y sede)");
         }
-        int recipients = sendToVerifiedUsers(match);
-        if (match.getScheduleNotifiedAt() == null) {
+        ScheduleMail mail = buildScheduleMail(match, false);
+        List<User> users = userRepository.findByEmailVerifiedTrue();
+        int failures = 0;
+        for (User user : users) {
+            if (!asyncEmailService.sendWithRetrySync(user.getEmail(), mail.subject(), mail.html())) {
+                failures++;
+            }
+        }
+        if (failures > 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
+                    "El aviso fallo para " + failures + " de " + users.size()
+                            + " usuarios; no se marco como enviado");
+        }
+        if (!users.isEmpty()) {
             match.setScheduleNotifiedAt(LocalDateTime.now());
+            match.setScheduleNotifiedDate(match.getDate());
+            match.setScheduleNotifiedLocation(match.getLocation());
             matchRepository.save(match);
         }
-        return recipients;
-    }
-
-    private int sendToVerifiedUsers(Match match) {
-        ScheduleMail mail = buildScheduleMail(match);
-        List<User> users = userRepository.findByEmailVerifiedTrue();
-        for (User user : users) {
-            asyncEmailService.sendWithRetry(user.getEmail(), mail.subject(), mail.html());
-        }
-        log.info("Aviso de horario enviado a {} usuarios (partido id={}, rival={})",
-                users.size(), match.getId(), match.getRival());
         return users.size();
     }
 
     /** HTML del aviso para un partido concreto. */
     public ScheduleMail buildScheduleMail(Match match) {
+        return buildScheduleMail(match, false);
+    }
+
+    public ScheduleMail buildScheduleMail(Match match, boolean scheduleChanged) {
         String rival = match.getRival() == null ? "" : match.getRival();
         String competitionName = match.getCompetition() == null ? null : match.getCompetition().getName();
-        String subject = "Horario confirmado: Real Lisiados vs " + rival;
+        String subject = (scheduleChanged ? "Cambio de horario: Real Lisiados vs "
+                : "Horario confirmado: Real Lisiados vs ") + rival;
         String dateStr = match.getDate() == null ? "Fecha por confirmar" : match.getDate().format(DATE_TIME_FORMAT);
-        String inner = "<p>Hola, ya tenemos confirmado el horario del pr&oacute;ximo partido. Te esperamos en la grada.</p>"
+        String intro = scheduleChanged
+                ? "<p>Hola, la federaci&oacute;n ha cambiado el horario del pr&oacute;ximo partido. "
+                        + "Este es el horario nuevo.</p>"
+                : "<p>Hola, ya tenemos confirmado el horario del pr&oacute;ximo partido. Te esperamos en la grada.</p>";
+        String inner = intro
                 + templateService.infoCard(
                         templateService.matchRow("Partido", "Real Lisiados vs " + escapeHtml(rival))
                                 + templateService.matchRow("Fecha", escapeHtml(dateStr))

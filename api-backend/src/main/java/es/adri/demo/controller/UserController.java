@@ -55,12 +55,14 @@ public class UserController {
 
     @PostMapping("/verify-email/resend")
     public ResponseEntity<String> resendVerification(@Valid @RequestBody PasswordResetRequestDTO request) {
+        checkEmailEnabled();
         userService.resendVerification(request.getEmail());
         return ResponseEntity.ok("Si la cuenta existe y necesita confirmación, recibirás un nuevo correo");
     }
 
     @PostMapping("/password-reset/request")
     public ResponseEntity<String> requestPasswordReset(@Valid @RequestBody PasswordResetRequestDTO request) {
+        checkEmailEnabled();
         userService.requestPasswordReset(request.getEmail());
         return ResponseEntity.ok("Si el email existe, recibirás instrucciones para recuperar la contraseña");
     }
@@ -69,6 +71,19 @@ public class UserController {
     public ResponseEntity<String> confirmPasswordReset(@Valid @RequestBody PasswordResetConfirmDTO request) {
         userService.resetPassword(request.getToken(), request.getPassword());
         return ResponseEntity.ok("Contraseña actualizada correctamente");
+    }
+
+    /**
+     * Si el correo esta desactivado se dice claro (503) en vez de prometer un
+     * correo que nunca llegara. No revela si la cuenta existe: es un estado
+     * global del servidor, igual para cualquier email.
+     */
+    private void checkEmailEnabled() {
+        if (!userService.isEmailEnabled()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "El envío de correos está desactivado en el servidor; avisa al administrador del club");
+        }
     }
 
     @GetMapping
