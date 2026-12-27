@@ -3,9 +3,57 @@
 Todos los cambios notables de este proyecto están documentados en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
-El esquema de versiones sigue el patrón `1.MM.DD` (Versión 1, mes y día de lanzamiento):
+**Esquema de versiones:** hasta la `1.12.27` se usó el patrón por fecha
+`1.MM.DD` (mes y día de lanzamiento). Ese esquema se rompe al cambiar de
+año —enero sería `1.1.x`, que parece anterior a `1.12.x`—, así que desde
+la **2.0.0** (2026-12-27) se usa versionado semántico simple:
+
+- **Correcciones:** `2.0.1`, `2.0.2`… (tercer número).
+- **Funcionalidades nuevas:** `2.1.0`, `2.2.0`… (segundo número).
+- **Cambio grande o ruptura:** `3.0.0` (primer número).
+
+El historial anterior a la 2.0.0 se conserva tal cual, con su numeración
+por fecha.
 
 ---
+
+## [2.0.0] — 2026-12-27
+
+Hito: la web del club se conecta con Instagram de verdad. Incluye todo lo
+de la `1.12.27` de este mismo día (scraping automático ligero, correos
+fiables y prueba dry-run) y el arreglo posterior de la constraint de
+estados. A partir de aquí manda el esquema semántico explicado arriba.
+
+### 📸 Automatización de Instagram (arranque)
+- **App de Meta creada y cuenta conectada:** app RELI-WebApp en Meta for
+  Developers, cuenta @reallisiados vinculada como evaluadora y token de
+  usuario del sistema (sin caducidad) guardado en el `.env` del NAS,
+  verificado contra la API de Meta (cuenta responde, límite de
+  publicación 0/100 en 24 h). Nunca por chat ni en el frontend.
+- **Prueba dry-run desplegada en producción:** botón «Probar publicación
+  (dry-run)» en el panel admin → Instagram. Exporta la historia como
+  JPEG, el backend la sube a Supabase (`images/instagram/`, intermediario
+  porque Meta descarga la imagen desde una URL pública, no acepta la
+  subida directa del archivo), crea el contenedor de historia en Meta y
+  **se para antes de publicar, siempre**. Verificado: despliegue en el
+  NAS, backend sano, endpoint protegido (401 sin sesión) y tests
+  (backend 108/108, frontend 16/16, CI en verde). **Pendiente de
+  confirmar:** la llamada real a Meta creando el contenedor, que se
+  comprueba pulsando el botón en el panel; el primer intento falló al
+  guardar el registro por la constraint de estados (ver abajo) y está
+  pendiente de reintento.
+- **Arreglo de la constraint de estados:** `ddl-auto=update` no actualiza
+  check constraints existentes; migración aplicada en producción y
+  guardada en
+  `scripts/migrations/2026-12-27-instagram-publications-status-dry-run.sql`.
+- **Panel admin en escritorio:** la vista previa de historias ya no ocupa
+  todo el ancho de la tarjeta (se veía enorme en ordenador); altura
+  limitada y ancho 9:16. En móvil, como estaba.
+- **Siguientes pasos:** reintentar el dry-run y confirmar contenedor
+  `FINISHED` sin publicar nada; después, disparadores junto al scraping
+  FFM con el interruptor apagado y el sí de Adrián antes de la primera
+  publicación real, y sistema de publicaciones (feed) además de
+  historias.
 
 ## [1.12.27] — 2026-12-27
 
