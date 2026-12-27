@@ -231,9 +231,32 @@ export const getUsers = (params) => apiFetch('/users', { params });
 export const updateUser = (id, body) => apiFetch(`/users/${id}`, { method: 'PUT', body });
 export const deleteUser = (id) => apiFetch(`/users/${id}`, { method: 'DELETE' });
 
-/* ---------- Instagram automatizado (fase 1: registro e interruptor) ---------- */
+/* ---------- Instagram automatizado (registro, interruptor y prueba dry-run) ---------- */
 export const getInstagramStatus = () => apiFetch('/admin/instagram/status');
 export const setInstagramEnabled = (enabled) =>
   apiFetch('/admin/instagram/enabled', { method: 'PUT', body: { enabled } });
 export const registerInstagramPreview = (body) =>
   apiFetch('/admin/instagram/publications/preview', { method: 'POST', body });
+
+/**
+ * Prueba dry-run: envía el JPEG de la historia al backend, que lo sube a
+ * Supabase y crea el contenedor en Meta sin publicar nada.
+ */
+export async function dryRunInstagramStory({ blob, type, title, matchId, seasonId, jornada }) {
+    const form = new FormData();
+    form.append('file', blob, `reli-${type.toLowerCase()}.jpg`);
+    form.append('type', type);
+    if (title) form.append('title', title);
+    if (matchId != null) form.append('matchId', String(matchId));
+    if (seasonId != null) form.append('seasonId', String(seasonId));
+    if (jornada != null) form.append('jornada', String(jornada));
+    const headers = { Accept: 'application/json' };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const response = await fetch(new URL(`${API_URL}/admin/instagram/publications/dry-run`, window.location.origin), {
+        method: 'POST',
+        headers,
+        body: form,
+    });
+    return handleResponse(response);
+}

@@ -13,6 +13,7 @@ import {
   getMatches,
   getQuintetTally,
   getStandings,
+  dryRunInstagramStory,
   registerInstagramPreview,
   setInstagramEnabled,
   toPage,
@@ -30,9 +31,9 @@ import {
   pickNextMatch,
   resultOutcome,
 } from '../../instagram/storyData';
-import { downloadStory, drawStory, loadStoryFonts } from '../../instagram/storyRenderer';
+import { downloadStory, drawStory, loadStoryFonts, storyToJpegBlob } from '../../instagram/storyRenderer';
 
-function StoryCard({ story, meta, crest, fontsReady, onRegister, registering }) {
+function StoryCard({ story, meta, crest, fontsReady, onRegister, registering, onDryRun, dryRunning, dryRunResult }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -56,13 +57,15 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering }) 
 
       {story ? (
         <>
-          <canvas
-            ref={canvasRef}
-            width={1080}
-            height={1920}
-            className="w-full h-auto block bg-re-rojo"
-            aria-label={`Vista previa: ${story.title}`}
-          />
+          <div className="bg-black/40 px-4 py-3">
+            <canvas
+              ref={canvasRef}
+              width={1080}
+              height={1920}
+              className="mx-auto block h-auto w-full max-w-[min(100%,39.375vh)] sm:max-w-[270px] rounded-lg bg-re-rojo shadow-lg"
+              aria-label={`Vista previa: ${story.title}`}
+            />
+          </div>
           <div className="p-4 space-y-3 mt-auto">
             <p className="text-xs font-medium text-muted-foreground break-words">{story.title}</p>
             {story.isExample && (
@@ -81,6 +84,14 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering }) 
               </button>
               <button
                 type="button"
+                disabled={dryRunning || story.isExample}
+                onClick={() => onDryRun(canvasRef.current, story)}
+                className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white text-[11px] font-black uppercase tracking-widest hover:brightness-110 transition disabled:opacity-50"
+              >
+                {dryRunning ? 'Probando…' : 'Probar publicación (dry-run)'}
+              </button>
+              <button
+                type="button"
                 disabled={registering || story.isExample}
                 onClick={() => onRegister(story)}
                 className="px-4 py-2.5 rounded-xl border border-card-border text-[11px] font-black uppercase tracking-widest hover:bg-muted/10 transition disabled:opacity-50"
@@ -88,6 +99,27 @@ function StoryCard({ story, meta, crest, fontsReady, onRegister, registering }) 
                 Registrar vista previa
               </button>
             </div>
+            {dryRunResult && (
+              <div className={`rounded-xl border px-3 py-2 text-xs font-bold break-words ${
+                dryRunResult.ok
+                  ? 'border-emerald-500/40 bg-emerald-500/10'
+                  : 'border-re-rojo/40 bg-re-rojo/10'
+              }`}>
+                <p>{dryRunResult.message}</p>
+                {dryRunResult.containerStatus && (
+                  <p className="mt-1">Contenedor en Meta: {dryRunResult.containerStatus}</p>
+                )}
+                {dryRunResult.imageUrl && (
+                  <p className="mt-1">
+                    Imagen en Supabase:{' '}
+                    <a href={dryRunResult.imageUrl} target="_blank" rel="noreferrer" className="underline">
+                      ver JPEG
+                    </a>
+                  </p>
+                )}
+                <p className="mt-1">No se ha publicado nada en Instagram.</p>
+              </div>
+            )}
           </div>
         </>
       ) : (
@@ -127,6 +159,8 @@ export default function InstagramAdmin() {
   const [status, setStatus] = useState(null);
   const [statusError, setStatusError] = useState('');
   const [registering, setRegistering] = useState(false);
+  const [dryRunningType, setDryRunningType] = useState('');
+  const [dryRunResults, setDryRunResults] = useState({});
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
@@ -289,13 +323,47 @@ export default function InstagramAdmin() {
     }
   };
 
+  const handleDryRun = async (canvas, story) => {
+    if (story.isExample) return; // un ejemplo nunca se registra ni se publica
+    setDryRunningType(story.type);
+    setDryRunResults((prev) => ({ ...prev, [story.type]: null }));
+    try {
+      const blob = await storyToJpegBlob(canvas, 0.92);
+      const result = await dryRunInstagramStory({
+        blob,
+        type: story.type,
+        title: story.title,
+        matchId: story.matchId ?? null,
+        seasonId: story.seasonId ?? currentSeason?.id ?? null,
+        jornada: story.jornada ?? null,
+      });
+      setDryRunResults((prev) => ({
+        ...prev,
+        [story.type]: {
+          ok: true,
+          message: result.message || 'Prueba correcta: contenedor creado en Meta.',
+          containerStatus: result.containerStatus,
+          imageUrl: result.imageUrl,
+        },
+      }));
+      loadStatus();
+    } catch (err) {
+      setDryRunResults((prev) => ({
+        ...prev,
+        [story.type]: { ok: false, message: err?.message || 'La prueba dry-run ha fallado' },
+      }));
+    } finally {
+      setDryRunningType('');
+    }
+  };
+
   if (loading) return <LoadingState label="Cargando historias…" />;
 
   return (
     <div>
       <PageHeader
         title="Instagram"
-        subtitle="Fase 1 en modo prueba: las seis historias de la plantilla B generadas con datos reales de la web. Nada se publica todavía; la automatización junto al scraping llega en las siguientes fases."
+        subtitle="Las seis historias de la plantilla B con datos reales de la web. La prueba dry-run crea el contenedor en Meta y se para antes de publicar: nada sale en Instagram todavía."
       />
 
       {error && (
@@ -398,7 +466,7 @@ export default function InstagramAdmin() {
         </label>
       </section>
 
-      <section className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {stories.map((story, index) => (
           <StoryCard
             key={STORY_TYPES[index].id}
@@ -408,6 +476,9 @@ export default function InstagramAdmin() {
             fontsReady={fontsReady}
             onRegister={handleRegister}
             registering={registering}
+            onDryRun={handleDryRun}
+            dryRunning={dryRunningType === story?.type}
+            dryRunResult={story ? dryRunResults[story.type] : null}
           />
         ))}
       </section>
@@ -421,7 +492,7 @@ export default function InstagramAdmin() {
                 <span className="font-bold text-sm">{publication.title || publication.dedupeKey}</span>
                 <span className="flex items-center gap-2">
                   <Badge variant="slate">{publication.type}</Badge>
-                  <Badge variant={publication.status === 'PUBLISHED' ? 'green' : 'yellow'}>
+                  <Badge variant={publication.status === 'PUBLISHED' ? 'green' : publication.status === 'FAILED' ? 'red' : 'yellow'}>
                     {publication.status}
                   </Badge>
                 </span>

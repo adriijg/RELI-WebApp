@@ -86,6 +86,19 @@ public class ImageStorageService {
     }
 
     public UploadedImage upload(MultipartFile file) {
+        return upload(file, "", false);
+    }
+
+    /**
+     * Sube un JPEG de historia a {@code instagram/} dentro del bucket.
+     * Meta descarga la imagen desde la URL pública resultante: su API no
+     * acepta que le subamos el archivo directamente.
+     */
+    public UploadedImage uploadInstagramStory(MultipartFile file) {
+        return upload(file, "instagram/", true);
+    }
+
+    private UploadedImage upload(MultipartFile file, String pathPrefix, boolean requireJpeg) {
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se ha recibido ninguna imagen");
         }
@@ -100,13 +113,17 @@ public class ImageStorageService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pudo leer la imagen", e);
         }
         ImageType type = detectImageType(bytes);
+        if (requireJpeg && (type == null || !"image/jpeg".equals(type.contentType()))) {
+            throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    "La historia debe ser JPEG: Instagram no acepta PNG para publicar");
+        }
         if (type == null) {
             throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
                     "Formato no permitido: usa PNG, JPG, WEBP o GIF (SVG no)");
         }
         requireConfigured();
 
-        String path = UUID.randomUUID() + "." + type.extension();
+        String path = pathPrefix + UUID.randomUUID() + "." + type.extension();
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(supabaseUrl + "/storage/v1/object/" + bucket + "/" + path))
                 .timeout(Duration.ofSeconds(30))

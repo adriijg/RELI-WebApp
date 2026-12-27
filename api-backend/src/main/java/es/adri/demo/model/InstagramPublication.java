@@ -36,7 +36,7 @@ public class InstagramPublication extends BaseEntity {
     }
 
     public enum Status {
-        PREVIEW, SCHEDULED, PUBLISHED, DISCARDED, FAILED
+        PREVIEW, DRY_RUN, SCHEDULED, PUBLISHED, DISCARDED, FAILED
     }
 
     @Id
@@ -64,6 +64,18 @@ public class InstagramPublication extends BaseEntity {
     /** Título legible para el panel, p. ej. "Prepartido vs Cubrasl F.S. (J12)". */
     @Column(length = 200)
     private String title;
+
+    /** URL pública en Supabase desde la que Meta descarga la imagen. */
+    @Column(length = 500)
+    private String imageUrl;
+
+    /** Contenedor de medios creado en Meta (aún sin publicar en dry-run). */
+    @Column(length = 64)
+    private String containerId;
+
+    /** Último estado del contenedor según Meta: IN_PROGRESS, FINISHED, ERROR... */
+    @Column(length = 32)
+    private String containerStatus;
 
     private LocalDateTime publishedAt;
 }
