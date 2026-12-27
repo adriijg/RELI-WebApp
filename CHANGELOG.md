@@ -41,9 +41,11 @@ por fecha.
   scraping siguen sin montar y el interruptor de automatización sigue
   apagado por defecto. `INSTAGRAM_DRY_RUN=true` protege esa
   automatización futura, no el botón manual con confirmación.
-- **Pendiente de verificar:** la primera publicación real pulsando el
-  botón tras desplegar (la cadena hasta el contenedor `FINISHED` ya se
-  verificó en producción con el dry-run el 2026-12-27).
+- **Verificado en producción el 2026-12-27 por la tarde:** tras
+  desplegar la 2.1.0, Adrián pulsó «Publicar historia» en el panel
+  admin y confirmó «funciona!!». Primera historia real publicada desde
+  la web en @reallisiados; cadena completa verificada hasta
+  `media_publish`.
 
 ---
 
